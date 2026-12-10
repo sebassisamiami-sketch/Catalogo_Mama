@@ -115,3 +115,26 @@ label.check{display:flex;gap:8px;align-items:center;min-height:32px}
 @media(min-width:820px){.portada{grid-template-columns:1.1fr .9fr}}
 @media(max-width:480px){.ficha{flex-direction:column}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+.marca b{font-weight:400}
+.anuncio{background:var(--oro);color:#35101f;text-align:center;font-weight:600;padding:8px 16px;font-size:.9rem}
+.precio{white-space:nowrap}
+.pestanas{display:flex;gap:8px;margin:12px 0}
+.pestanas button,.chico{min-height:44px;padding:8px 14px;border:2px solid var(--fucsia);border-radius:99px;font-weight:600;color:var(--vino)}
+.admin h2{text-align:left;font-size:1.4rem;margin:22px 0 8px}
+.admin select{display:block;width:100%;padding:10px 12px;border:1px solid #d99ab3;border-radius:10px;background:#fff}
+.admin input[type=color]{height:46px;padding:4px}
+.acciones-fila{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+details.ficha{display:block}
+details.ficha summary{display:flex;gap:12px;align-items:center;cursor:pointer}
+details.ficha summary img{width:56px;height:72px;object-fit:cover;border-radius:8px;background:var(--rosa)}
+details.ficha[open] summary{margin-bottom:14px}
+.miniaturas{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 10px}
+.miniaturas figure{width:104px}
+.miniaturas img{width:104px;height:138px;object-fit:cover;border-radius:8px;background:var(--rosa)}
+.miniaturas figcaption{display:flex;justify-content:space-between}
+.miniaturas button{width:32px;height:36px;border-radius:8px;background:var(--rosa);font-weight:700}
+.bloque{background:#fff;padding:14px;border-radius:14px;margin-top:12px;box-shadow:0 4px 14px #7d0a3a1a}
+.fila-doble{display:flex;gap:8px;align-items:flex-end;margin-bottom:8px}
+.fila-doble label{flex:1;margin:0}
+.peligro{border-color:#a3121f!important;color:#a3121f!important}
+.pestanas{flex-wrap:wrap}.pestanas>*{white-space:nowrap}.pestanas a{display:inline-flex;align-items:center;text-decoration:none}

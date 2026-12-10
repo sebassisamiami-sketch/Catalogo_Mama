@@ -1,13 +1,44 @@
-import { PRODUCTOS, PRECIO_DESDE, aplicarCambios, pesos } from "./productos.js";
+import { CONFIG, PRODUCTOS, TALLAS, pesos, unirCatalogo, unirConfig } from "./productos.js";
 import { firebaseConfig, SDK } from "./firebase-config.js";
+import { ponerFoto, conectarFotos } from "./fotos.js";
 
 const $ = (s) => document.querySelector(s);
 const el = (tag, props = {}, ...hijos) => {
   const n = Object.assign(document.createElement(tag), props);
-  n.append(...hijos);
+  n.append(...hijos.filter(Boolean));
   return n;
 };
 const estado = (t) => ($("#estado").textContent = t);
+const boton = (texto, onclick, className = "chico") => el("button", { type: "button", className, textContent: texto, onclick });
+const campo = (texto, control) => el("label", {}, texto, control);
+const casilla = (texto, checked) => {
+  const input = el("input", { type: "checkbox", checked });
+  return { input, label: el("label", { className: "check" }, input, texto) };
+};
+const slug = (t) => t.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "categoria";
+
+// Reduce la foto en el teléfono antes de subirla.
+async function comprimir(archivo) {
+  const url = URL.createObjectURL(archivo);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    let escala = Math.min(1, 900 / img.width, 1350 / img.height);
+    const lienzo = document.createElement("canvas");
+    for (let calidad = 0.82; ; calidad -= 0.1) {
+      lienzo.width = Math.round(img.width * escala);
+      lienzo.height = Math.round(img.height * escala);
+      lienzo.getContext("2d").drawImage(img, 0, 0, lienzo.width, lienzo.height);
+      let data = lienzo.toDataURL("image/webp", calidad);
+      if (!data.startsWith("data:image/webp")) data = lienzo.toDataURL("image/jpeg", calidad);
+      if (data.length < 300000) return data;
+      if (calidad < 0.5) { escala *= 0.8; calidad = 0.82; }
+    }
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
 
 try {
   const [{ initializeApp }, A, F] = await Promise.all([
@@ -16,6 +47,11 @@ try {
   const app = initializeApp(firebaseConfig);
   const auth = A.getAuth(app);
   const db = F.getFirestore(app);
+  conectarFotos(async (id) => (await F.getDoc(F.doc(db, "fotos", id))).data()?.data);
+
+  let productos = [];
+  let config = CONFIG;
+  let cambios = new Map();
 
   $("#entrar").onclick = () => A.signInWithPopup(auth, new A.GoogleAuthProvider())
     .catch((e) => estado("No se pudo iniciar sesión: " + e.code));
@@ -24,57 +60,334 @@ try {
   A.onAuthStateChanged(auth, async (user) => {
     $("#entrar").hidden = !!user;
     $("#salir").hidden = !user;
-    $("#lista").replaceChildren();
-    if (!user) return estado("Inicia sesión para editar el catálogo.");
+    $("#panel").hidden = true;
+    if (!user) return estado("Inicia sesión para editar la página.");
     try {
       const permiso = await F.getDoc(F.doc(db, "admins", user.uid));
       if (!permiso.exists()) return estado(`Tu cuenta aún no tiene permiso. En Firestore crea el documento admins/${user.uid}`);
-      const snap = await F.getDocs(F.collection(db, "productos"));
-      const cambios = new Map(snap.docs.map((d) => [d.id, d.data()]));
-      $("#lista").replaceChildren(...PRODUCTOS.map((p) => ficha(aplicarCambios(p, cambios.get(p.id)))));
-      estado(`Deja el precio vacío para mostrar "Desde ${pesos(PRECIO_DESDE)}".`);
+      await cargar();
+      $("#panel").hidden = false;
+      estado("Los cambios se ven en el catálogo al guardar.");
     } catch (e) {
       estado("Error al leer Firestore: " + (e.code || e.message));
     }
   });
 
+  async function cargar() {
+    const [snap, sitio] = await Promise.all([
+      F.getDocs(F.collection(db, "productos")), F.getDoc(F.doc(db, "config", "sitio"))
+    ]);
+    cambios = new Map(snap.docs.map((d) => [d.id, d.data()]));
+    productos = unirCatalogo(cambios);
+    config = unirConfig(sitio.data());
+    pintarLista();
+    pintarSitio();
+  }
+
+  // Ejecuta una escritura y dice si funcionó.
+  async function intentar(nota, tarea, listo = "Guardado ✓") {
+    nota.textContent = " Guardando…";
+    try {
+      await tarea();
+      nota.textContent = " " + listo;
+      return true;
+    } catch (e) {
+      nota.textContent = " No se guardó: " + (e.code || e.message);
+      return false;
+    }
+  }
+
+  const datos = ({ id, ...resto }) => resto;
+  async function escribir(p) {
+    await F.setDoc(F.doc(db, "productos", p.id), datos(p));
+    cambios.set(p.id, datos(p));
+  }
+
+  async function subirFoto(archivo) {
+    const data = await comprimir(archivo);
+    const ref = F.doc(F.collection(db, "fotos"));
+    await F.setDoc(ref, { data });
+    return "foto:" + ref.id;
+  }
+
+  // Borra la foto subida solo si ya nadie la usa.
+  async function limpiarFoto(ref) {
+    if (!ref.startsWith("foto:")) return;
+    if (config.banner === ref || productos.some((p) => p.imagenes.includes(ref))) return;
+    await F.deleteDoc(F.doc(db, "fotos", ref.slice(5))).catch(() => {});
+  }
+
+  const resumenPrecio = (p) => p.sinPrecio ? "sin precio" : p.precio ? pesos(p.precio) : "precio general";
+
   function ficha(p) {
-    const nombre = el("input", { value: p.nombre, maxLength: 60, required: true });
-    const precio = el("input", { type: "number", value: p.precio ?? "", min: 1000, step: 500 });
-    const tallas = el("input", { value: p.tallas.join(", ") });
-    const descripcion = el("textarea", { value: p.descripcion, rows: 2, maxLength: 200 });
-    const disponible = el("input", { type: "checkbox", checked: p.disponible });
-    const visible = el("input", { type: "checkbox", checked: p.visible });
     const nota = el("span", { role: "status" });
-    const form = el("form", { className: "ficha" },
-      el("img", { src: p.imagenes[0], alt: "" }),
-      el("div", {},
-        el("label", {}, `Nombre (${p.codigo})`, nombre),
-        el("label", {}, "Precio en pesos", precio),
-        el("label", {}, "Tallas separadas por coma", tallas),
-        el("label", {}, "Descripción", descripcion),
-        el("label", { className: "check" }, disponible, "Disponible"),
-        el("label", { className: "check" }, visible, "Visible en el catálogo"),
-        el("button", { className: "btn", textContent: "Guardar" }), nota));
+    const mini = el("img", { alt: "" });
+    const titulo = el("span");
+    const resumen = () => {
+      ponerFoto(mini, p.imagenes[0]);
+      titulo.textContent = `${p.nombre} · ${p.codigo} · ${resumenPrecio(p)}${p.visible ? "" : " · oculto"}${p.disponible ? "" : " · agotado"}`;
+    };
+
+    const nombre = el("input", { value: p.nombre, maxLength: 60, required: true });
+    const codigo = el("input", { value: p.codigo, maxLength: 12 });
+    const categoria = el("select", {}, el("option", { value: "", textContent: "Sin categoría" }),
+      ...config.categorias.map((c) => el("option", { value: c.id, textContent: c.nombre })));
+    categoria.value = config.categorias.some((c) => c.id === p.categoria) ? p.categoria : "";
+    const modo = el("select", {},
+      el("option", { value: "desde", textContent: "Precio general (Desde…)" }),
+      el("option", { value: "fijo", textContent: "Precio propio" }),
+      el("option", { value: "sin", textContent: "Sin precio" }));
+    modo.value = p.sinPrecio ? "sin" : p.precio ? "fijo" : "desde";
+    const precio = el("input", { type: "number", value: p.precio ?? "", min: 1000, step: 500 });
+    const campoPrecio = campo("Precio en pesos", precio);
+    const verPrecio = () => { campoPrecio.hidden = modo.value !== "fijo"; precio.required = modo.value === "fijo"; };
+    modo.onchange = verPrecio;
+    verPrecio();
+    const tallas = el("input", { value: p.tallas.join(", "), placeholder: TALLAS.join(", ") });
+    const descripcion = el("textarea", { value: p.descripcion, rows: 3, maxLength: 200 });
+    const disponible = casilla("Disponible (si no, sale como agotado)", p.disponible);
+    const visible = casilla("Visible en el catálogo", p.visible);
+
+    const miniaturas = el("div", { className: "miniaturas" });
+    async function fotos(lista, quitada) {
+      const antes = p.imagenes;
+      p.imagenes = lista;
+      const ok = await intentar(nota, () => escribir(p));
+      if (!ok) p.imagenes = antes;
+      else if (quitada) await limpiarFoto(quitada);
+      pintarFotos(); resumen();
+    }
+    function pintarFotos() {
+      miniaturas.replaceChildren(...p.imagenes.map((ref, i) => {
+        const img = el("img", { alt: `Foto ${i + 1}` });
+        ponerFoto(img, ref);
+        const mover = (d) => {
+          const l = [...p.imagenes];
+          [l[i], l[i + d]] = [l[i + d], l[i]];
+          fotos(l);
+        };
+        const izq = boton("‹", () => mover(-1), ""), der = boton("›", () => mover(1), "");
+        izq.disabled = i === 0; der.disabled = i === p.imagenes.length - 1;
+        izq.ariaLabel = "Mover antes"; der.ariaLabel = "Mover después";
+        const quitar = boton("×", () => confirm("¿Quitar esta foto?") && fotos(p.imagenes.filter((_, k) => k !== i), ref), "");
+        quitar.ariaLabel = "Quitar foto";
+        return el("figure", {}, img, el("figcaption", {}, izq, quitar, der));
+      }));
+    }
+    const archivos = el("input", { type: "file", accept: "image/*", multiple: true });
+    archivos.onchange = async () => {
+      const lista = [...archivos.files].slice(0, 12 - p.imagenes.length);
+      archivos.disabled = true;
+      const nuevas = [];
+      await intentar(nota, async () => { for (const a of lista) nuevas.push(await subirFoto(a)); });
+      if (nuevas.length) await fotos([...p.imagenes, ...nuevas]);
+      archivos.disabled = false; archivos.value = "";
+    };
+
+    const nodo = el("details", { className: "ficha" });
+    async function subir(d) {
+      const i = productos.indexOf(p), otro = productos[i + d];
+      if (!otro) return;
+      [p.orden, otro.orden] = [otro.orden, p.orden === otro.orden ? otro.orden + d : p.orden];
+      if (!(await intentar(nota, async () => { await escribir(p); await escribir(otro); }))) return;
+      [productos[i], productos[i + d]] = [otro, p];
+      const vecino = d < 0 ? nodo.previousElementSibling : nodo.nextElementSibling;
+      if (vecino) vecino[d < 0 ? "before" : "after"](nodo);
+    }
+    async function duplicar() {
+      const id = F.doc(F.collection(db, "productos")).id;
+      const copia = { ...p, id, nombre: `${p.nombre} (copia)`.slice(0, 60), visible: false, imagenes: [...p.imagenes], orden: p.orden + 1 };
+      if (!(await intentar(nota, () => escribir(copia), "Copia creada (oculta) ✓"))) return;
+      productos.splice(productos.indexOf(p) + 1, 0, copia);
+      nodo.after(ficha(copia));
+    }
+    async function eliminar() {
+      if (!confirm(`¿Eliminar "${p.nombre}" del catálogo?`)) return;
+      const esBase = PRODUCTOS.some((b) => b.id === p.id);
+      const ok = await intentar(nota, async () => {
+        if (esBase) { await F.setDoc(F.doc(db, "productos", p.id), { eliminado: true }); cambios.set(p.id, { eliminado: true }); }
+        else { await F.deleteDoc(F.doc(db, "productos", p.id)); cambios.delete(p.id); }
+      });
+      if (!ok) return;
+      productos.splice(productos.indexOf(p), 1);
+      nodo.remove();
+      verEliminados();
+      if (!esBase) for (const ref of p.imagenes) await limpiarFoto(ref);
+    }
+
+    const form = el("form", {},
+      campo("Nombre", nombre), campo("Código", codigo), campo("Categoría", categoria),
+      campo("Cómo mostrar el precio", modo), campoPrecio,
+      campo("Tallas separadas por coma", tallas), campo("Descripción", descripcion),
+      disponible.label, visible.label,
+      el("b", { textContent: "Fotos (la primera es la portada)" }), miniaturas, campo("Añadir fotos", archivos),
+      el("div", { className: "acciones-fila" },
+        el("button", { className: "btn", textContent: "Guardar" }),
+        boton("Subir ↑", () => subir(-1)), boton("Bajar ↓", () => subir(1)),
+        boton("Duplicar", duplicar), boton("Eliminar", eliminar, "chico peligro")),
+      nota);
     form.onsubmit = async (e) => {
       e.preventDefault();
-      nota.textContent = " Guardando…";
-      try {
-        await F.setDoc(F.doc(db, "productos", p.id), {
-          nombre: nombre.value.trim(),
-          precio: precio.value ? Number(precio.value) : null,
-          tallas: tallas.value.split(",").map((t) => t.trim().toUpperCase()).filter(Boolean),
-          descripcion: descripcion.value.trim(),
-          disponible: disponible.checked,
-          visible: visible.checked
-        });
-        nota.textContent = " Guardado ✓";
-      } catch (err) {
-        nota.textContent = " No se guardó: " + err.code;
-      }
+      Object.assign(p, {
+        nombre: nombre.value.trim(), codigo: codigo.value.trim(), categoria: categoria.value,
+        sinPrecio: modo.value === "sin", precio: modo.value === "fijo" ? Number(precio.value) : null,
+        tallas: tallas.value.split(",").map((t) => t.trim().toUpperCase()).filter(Boolean),
+        descripcion: descripcion.value.trim(), disponible: disponible.input.checked, visible: visible.input.checked
+      });
+      await intentar(nota, () => escribir(p));
+      resumen();
     };
-    return form;
+    resumen(); pintarFotos();
+    nodo.append(el("summary", {}, mini, titulo), form);
+    nodo.dataset.buscar = `${p.nombre} ${p.codigo}`.toLowerCase();
+    return nodo;
+  }
+
+  function filtrar() {
+    const q = $("#buscar").value.trim().toLowerCase();
+    [...$("#lista").children].forEach((n) => (n.hidden = !n.dataset.buscar.includes(q)));
+  }
+  function pintarLista() {
+    $("#lista").replaceChildren(...productos.map(ficha));
+    filtrar();
+    verEliminados();
+  }
+  function verEliminados() {
+    const borrados = PRODUCTOS.filter((p) => cambios.get(p.id)?.eliminado);
+    $("#restaurar").hidden = !borrados.length;
+    $("#restaurar").textContent = `Recuperar eliminados (${borrados.length})`;
+    $("#restaurar").onclick = async () => {
+      const ok = await intentar($("#estado"), async () => {
+        for (const p of borrados) await F.deleteDoc(F.doc(db, "productos", p.id));
+      }, "Productos recuperados con sus datos originales ✓");
+      if (ok) { borrados.forEach((p) => cambios.delete(p.id)); productos = unirCatalogo(cambios); pintarLista(); }
+    };
+  }
+
+  $("#buscar").oninput = filtrar;
+  $("#nuevo").onclick = async () => {
+    const p = {
+      id: F.doc(F.collection(db, "productos")).id, codigo: "", categoria: "", nombre: "Producto nuevo",
+      descripcion: "", imagenes: [], precio: null, sinPrecio: false, tallas: [...TALLAS], disponible: true,
+      visible: false, orden: Math.min(0, ...productos.map((x) => x.orden)) - 10
+    };
+    if (!(await intentar($("#estado"), () => escribir(p), "Producto creado. Complétalo y márcalo como visible."))) return;
+    productos.unshift(p);
+    const nodo = ficha(p);
+    nodo.open = true;
+    $("#buscar").value = ""; filtrar();
+    $("#lista").prepend(nodo);
+    nodo.scrollIntoView();
+  };
+
+  document.querySelectorAll("[data-masivo]").forEach((b) => (b.onclick = async () => {
+    const modo = b.dataset.masivo;
+    const valor = Number($("#precio-todos").value);
+    if (modo === "fijo" && !(valor >= 1000)) return estado("Escribe primero un precio de al menos $1.000.");
+    if (!confirm(`${b.textContent}: se cambiará el precio de ${productos.length} productos. ¿Continuar?`)) return;
+    await intentar($("#estado"), async () => {
+      for (const p of productos) await escribir({ ...p, sinPrecio: modo === "sin", precio: modo === "fijo" ? valor : null });
+    }, "Precios actualizados ✓");
+    productos = unirCatalogo(cambios);
+    pintarLista();
+  }));
+
+  document.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => {
+    document.querySelectorAll("[data-tab]").forEach((x) => {
+      x.ariaPressed = String(x === b);
+      $("#tab-" + x.dataset.tab).hidden = x !== b;
+    });
+  }));
+
+  function pintarSitio() {
+    const leer = {};
+    const texto = (k, nombre, props = {}) => {
+      const c = el(props.rows ? "textarea" : "input", { value: config[k] ?? "", ...props });
+      leer[k] = () => c.value.trim();
+      return campo(nombre, c);
+    };
+    const marca = (k, nombre) => {
+      const c = casilla(nombre, config[k]);
+      leer[k] = () => c.input.checked;
+      return c.label;
+    };
+    const color = (k, nombre) => {
+      const c = el("input", { type: "color", value: config[k] });
+      leer[k] = () => c.value;
+      return campo(nombre, c);
+    };
+    // Lista editable de filas con dos o una columna.
+    const lista = (k, columnas, nuevo) => {
+      const caja = el("div");
+      const fila = (item) => {
+        const entradas = columnas.map(([prop, nombre]) => {
+          const input = el("input", { value: item[prop] || "", maxLength: 40 });
+          return { prop, input, label: campo(nombre, input) };
+        });
+        const nodo = el("div", { className: "fila-doble" }, ...entradas.map((x) => x.label));
+        nodo.append(boton("×", () => nodo.remove(), "chico peligro"));
+        nodo.valor = () => ({ ...item, ...Object.fromEntries(entradas.map((x) => [x.prop, x.input.value.trim()])) });
+        return nodo;
+      };
+      caja.append(...config[k].map(fila));
+      leer[k] = () => [...caja.children].map((n) => n.valor()).filter((x) => x[columnas[0][0]]);
+      return el("div", {}, caja, boton(nuevo, () => caja.append(fila({}))));
+    };
+
+    let banner = config.banner;
+    const vista = el("img", { alt: "Banner actual" });
+    ponerFoto(vista, banner);
+    const archivo = el("input", { type: "file", accept: "image/*" });
+    const nota = el("span", { role: "status" });
+    archivo.onchange = async () => {
+      if (!archivo.files[0]) return;
+      await intentar(nota, async () => { banner = await subirFoto(archivo.files[0]); ponerFoto(vista, banner); },
+        "Imagen cargada. Toca Guardar para publicarla.");
+    };
+
+    const bloque = (titulo, ...hijos) => el("div", { className: "bloque" }, el("h2", { textContent: titulo }), ...hijos);
+    $("#form-sitio").replaceChildren(
+      bloque("Encabezado", texto("marca", "Nombre del negocio", { required: true }), texto("submarca", "Subtítulo"),
+        texto("aviso", "Anuncio destacado (vacío para no mostrar)")),
+      bloque("Portada", marca("mostrarPortada", "Mostrar la portada"), texto("sobre", "Texto pequeño"), texto("titulo", "Título"),
+        texto("texto", "Descripción", { rows: 3 }), marca("mostrarBanner", "Mostrar la imagen"),
+        el("div", { className: "miniaturas" }, el("figure", {}, vista)), campo("Cambiar imagen", archivo)),
+      bloque("Precios", marca("mostrarPrecios", "Mostrar precios en la página"),
+        texto("precioDesde", "Precio general (vacío para quitarlo)", { type: "number", min: 1000, step: 500 }),
+        texto("textoPrecio", "Texto sobre el precio de la portada")),
+      bloque("Beneficios", marca("mostrarBeneficios", "Mostrar los beneficios"),
+        lista("beneficios", [["titulo", "Título"], ["texto", "Detalle"]], "+ Beneficio")),
+      bloque("Catálogo", texto("tituloCatalogo", "Título"), texto("nota", "Nota"),
+        el("b", { textContent: "Categorías" }), lista("categorias", [["nombre", "Nombre"]], "+ Categoría")),
+      bloque("WhatsApp y pie de página",
+        texto("whatsapp", "Número con indicativo (57…)", { inputMode: "numeric", required: true, pattern: "[0-9 +]{10,18}" }),
+        texto("mensajeWa", "Mensaje del botón Escríbeme", { rows: 2 }), texto("frase", "Frase final")),
+      bloque("Colores", color("colorPrincipal", "Botones"), color("colorOscuro", "Encabezado y títulos"), color("colorFondo", "Fondo")),
+      el("div", { className: "acciones-fila" }, el("button", { className: "btn", textContent: "Guardar página" }),
+        boton("Volver a los originales", async () => {
+          if (!confirm("¿Restaurar todos los textos y colores originales?")) return;
+          const anterior = config.banner;
+          if (!(await intentar($("#estado"), () => F.deleteDoc(F.doc(db, "config", "sitio")), "Valores originales restaurados ✓"))) return;
+          config = unirConfig(); pintarSitio(); pintarLista();
+          await limpiarFoto(anterior);
+        }, "chico peligro")),
+      nota);
+
+    $("#form-sitio").onsubmit = async (e) => {
+      e.preventDefault();
+      const nuevo = Object.fromEntries(Object.entries(leer).map(([k, f]) => [k, f()]));
+      nuevo.precioDesde = nuevo.precioDesde ? Number(nuevo.precioDesde) : null;
+      nuevo.whatsapp = nuevo.whatsapp.replace(/\D/g, "");
+      nuevo.categorias = nuevo.categorias.map((c) => ({ id: c.id || `${slug(c.nombre)}-${Date.now().toString(36)}`, nombre: c.nombre }));
+      nuevo.banner = banner;
+      const anterior = config.banner;
+      if (!(await intentar(nota, () => F.setDoc(F.doc(db, "config", "sitio"), nuevo)))) return;
+      config = unirConfig(nuevo);
+      pintarLista();
+      if (anterior !== banner) await limpiarFoto(anterior);
+    };
   }
 } catch (err) {
-  estado("No se pudo cargar Firebase. Revisa tu conexión.");
+  console.error(err);
+  estado("No se pudo cargar el panel. Revisa tu conexión.");
 }

@@ -10,6 +10,19 @@ service cloud.firestore {
       allow read: if true;
       allow write: if esAdmin();
     }
+    // Textos y datos de la página.
+    match /config/{id} {
+      allow read: if true;
+      allow write: if esAdmin();
+    }
+    // Fotos subidas desde el panel (imágenes comprimidas).
+    match /fotos/{id} {
+      allow get: if true;
+      allow create, update: if esAdmin()
+        && request.resource.data.data is string
+        && request.resource.data.data.size() < 400000;
+      allow delete: if esAdmin();
+    }
     // Los administradores se agregan a mano desde la consola de Firebase.
     match /admins/{uid} {
       allow get: if request.auth != null && request.auth.uid == uid;

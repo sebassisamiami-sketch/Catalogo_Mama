@@ -1,11 +1,9 @@
 // Catálogo base. Los cambios hechos en el panel (Firestore) se aplican encima.
-export const WHATSAPP = "573132758271";
-export const PRECIO_DESDE = 20000;
 export const TALLAS = ["S", "M", "L", "XL"];
 
 const fotos = (nombre, n) => Array.from({ length: n }, (_, i) => `img/${nombre}-${i + 1}.webp`);
 const producto = (id, codigo, categoria, nombre, descripcion, n) =>
-  ({ id, codigo, categoria, nombre, descripcion, imagenes: fotos(id, n), precio: null, tallas: TALLAS, disponible: true, visible: true });
+  ({ id, codigo, categoria, nombre, descripcion, imagenes: fotos(id, n), precio: null, sinPrecio: false, tallas: TALLAS, disponible: true, visible: true });
 
 export const PRODUCTOS = [
   producto("mariposas-rosa", "P101", "estampadas", "Mariposas Rosa", "Camiseta de tiras y short en tono crema con mariposas rosadas y borde ondulado.", 2),
@@ -31,18 +29,83 @@ export const PRODUCTOS = [
   producto("rayas-blanco", "P301", "largas", "Rayas Blanco Perla", "Camisa manga corta y pantalón largo en satín a rayas.", 2)
 ];
 
-export const CATEGORIAS = { todas: "Todas", estampadas: "Estampadas", satinadas: "Satinadas", largas: "Pantalón largo" };
+// Textos y datos de la página. Todo se puede cambiar desde el panel.
+export const CONFIG = {
+  marca: "Pijamas",
+  submarca: "Temporada Navidad",
+  aviso: "",
+  sobre: "Campaña de Navidad",
+  titulo: "Regala comodidad, estilo y mucho amor",
+  texto: "Pijamas suaves y frescas, el detalle perfecto para esa persona especial.",
+  textoPrecio: "Precios desde",
+  precioDesde: 20000,
+  mostrarPrecios: true,
+  mostrarPortada: true,
+  mostrarBanner: true,
+  banner: "img/banner-1.webp",
+  mostrarBeneficios: true,
+  beneficios: [
+    { titulo: "Entrega inmediata", texto: "Pide hoy" },
+    { titulo: "Tallas S a XL", texto: "Te asesoramos" },
+    { titulo: "Telas suaves", texto: "Cómodas y ligeras" },
+    { titulo: "Para regalar", texto: "Ideal en pareja" }
+  ],
+  tituloCatalogo: "Nuestro catálogo",
+  nota: "Toca una foto para verla grande. Desliza para ver más ángulos.",
+  categorias: [
+    { id: "estampadas", nombre: "Estampadas" },
+    { id: "satinadas", nombre: "Satinadas" },
+    { id: "largas", nombre: "Pantalón largo" }
+  ],
+  frase: "Porque las mejores historias también se viven en pijama",
+  whatsapp: "573132758271",
+  mensajeWa: "Hola, vi el catálogo de pijamas y quiero más información.",
+  colorPrincipal: "#c4125f",
+  colorOscuro: "#7d0a3a",
+  colorFondo: "#fff8f6"
+};
 
 export const pesos = (v) => "$" + Number(v).toLocaleString("es-CO");
+
+const esTexto = (v) => typeof v === "string";
+const esFoto = (v) => esTexto(v) && /^(img\/[\w.-]+|foto:[\w-]+)$/.test(v);
 
 // Solo acepta campos editables y con el tipo esperado.
 export function aplicarCambios(base, c = {}) {
   const p = { ...base };
-  if (typeof c.nombre === "string" && c.nombre.trim()) p.nombre = c.nombre.trim();
-  if (typeof c.descripcion === "string") p.descripcion = c.descripcion.trim();
+  if (esTexto(c.nombre) && c.nombre.trim()) p.nombre = c.nombre.trim();
+  for (const k of ["codigo", "categoria", "descripcion"]) if (esTexto(c[k])) p[k] = c[k].trim();
   if (c.precio === null || (Number.isFinite(c.precio) && c.precio > 0)) p.precio = c.precio;
-  if (Array.isArray(c.tallas)) p.tallas = c.tallas.filter((t) => typeof t === "string").slice(0, 8);
-  if (typeof c.disponible === "boolean") p.disponible = c.disponible;
-  if (typeof c.visible === "boolean") p.visible = c.visible;
+  for (const k of ["sinPrecio", "disponible", "visible"]) if (typeof c[k] === "boolean") p[k] = c[k];
+  if (Array.isArray(c.tallas)) p.tallas = c.tallas.filter(esTexto).slice(0, 12);
+  if (Array.isArray(c.imagenes)) p.imagenes = c.imagenes.filter(esFoto).slice(0, 12);
+  if (Number.isFinite(c.orden)) p.orden = c.orden;
   return p;
+}
+
+// Une el catálogo base con lo guardado en Firestore: cambios, productos nuevos y eliminados.
+export function unirCatalogo(cambios = new Map()) {
+  const base = PRODUCTOS.map((p, i) => ({ ...p, orden: (i + 1) * 10 }));
+  const ids = new Set(base.map((p) => p.id));
+  const nuevos = [...cambios.keys()].filter((id) => !ids.has(id)).map((id) => ({
+    id, codigo: "", categoria: "", nombre: "Sin nombre", descripcion: "", imagenes: [], precio: null,
+    sinPrecio: false, tallas: [], disponible: true, visible: false, orden: 9999
+  }));
+  return [...base, ...nuevos]
+    .filter((p) => !cambios.get(p.id)?.eliminado)
+    .map((p) => aplicarCambios(p, cambios.get(p.id)))
+    .sort((a, b) => a.orden - b.orden);
+}
+
+export function unirConfig(c = {}) {
+  const r = { ...CONFIG };
+  for (const [k, v] of Object.entries(CONFIG)) {
+    const n = c[k];
+    if (k === "precioDesde") { if (n === null || (Number.isFinite(n) && n > 0)) r[k] = n; }
+    else if (k === "banner") { if (esFoto(n)) r[k] = n; }
+    else if (k.startsWith("color")) { if (/^#[0-9a-f]{6}$/i.test(n)) r[k] = n; }
+    else if (Array.isArray(v)) { if (Array.isArray(n)) r[k] = n.filter((x) => x && typeof x === "object"); }
+    else if (typeof n === typeof v) r[k] = n;
+  }
+  return r;
 }

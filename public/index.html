@@ -15,28 +15,29 @@
 </head>
 <body>
   <header class="barra">
-    <a href="#inicio" class="marca">Pijamas<span>Temporada Navidad</span></a>
+    <a href="#inicio" class="marca"><b data-t="marca">Pijamas</b><span data-t="submarca">Temporada Navidad</span></a>
     <button class="btn-pedido" id="abrir-pedido">Mi pedido <b id="contador">0</b></button>
   </header>
 
+  <p class="anuncio" data-t="aviso" hidden></p>
   <main>
     <section class="portada" id="inicio">
       <div class="portada-texto">
-        <p class="sobre">Campaña de Navidad</p>
-        <h1>Regala comodidad, estilo y mucho amor</h1>
-        <p>Pijamas suaves y frescas, el detalle perfecto para esa persona especial.</p>
-        <div class="precio-gigante"><small>Precios desde</small>$20.000</div>
+        <p class="sobre" data-t="sobre">Campaña de Navidad</p>
+        <h1 data-t="titulo">Regala comodidad, estilo y mucho amor</h1>
+        <p data-t="texto">Pijamas suaves y frescas, el detalle perfecto para esa persona especial.</p>
+        <div class="precio-gigante" id="precio-gigante"><small data-t="textoPrecio">Precios desde</small><span id="precio-desde">$20.000</span></div>
         <div class="acciones">
           <a class="btn" href="#catalogo">Ver catálogo</a>
           <a class="btn wa" id="wa-portada" target="_blank" rel="noopener">Escríbeme</a>
         </div>
       </div>
-      <button class="portada-img" data-zoom="img/banner-1.webp">
-        <img src="img/banner-1.webp" width="900" height="1350" alt="Volante de pijamas de Navidad: azul noche, rosa malva, roja satinada y Santa Claus. Tallas S a XL, desde $20.000.">
+      <button class="portada-img" id="banner" data-zoom>
+        <img src="img/banner-1.webp" width="900" height="1350" alt="Volante de la campaña de pijamas">
       </button>
     </section>
 
-    <ul class="beneficios">
+    <ul class="beneficios" id="beneficios">
       <li><b>Entrega inmediata</b>Pide hoy</li>
       <li><b>Tallas S a XL</b>Te asesoramos</li>
       <li><b>Telas suaves</b>Cómodas y ligeras</li>
@@ -44,16 +45,16 @@
     </ul>
 
     <section id="catalogo">
-      <h2>Nuestro catálogo</h2>
-      <p class="nota">Toca una foto para verla grande. Desliza para ver más ángulos.</p>
+      <h2 data-t="tituloCatalogo">Nuestro catálogo</h2>
+      <p class="nota" data-t="nota">Toca una foto para verla grande. Desliza para ver más ángulos.</p>
       <nav class="filtros" id="filtros" aria-label="Categorías"></nav>
       <div class="paginas" id="paginas"></div>
     </section>
   </main>
 
   <footer>
-    <p class="frase">Porque las mejores historias también se viven en pijama</p>
-    <p>Pedidos por WhatsApp: 313 275 82 71</p>
+    <p class="frase" data-t="frase">Porque las mejores historias también se viven en pijama</p>
+    <p id="telefono">Pedidos por WhatsApp: 313 275 82 71</p>
     <a href="admin.html">Administrar</a>
   </footer>
 

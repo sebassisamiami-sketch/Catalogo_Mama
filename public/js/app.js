@@ -1,5 +1,6 @@
-import { PRODUCTOS, CATEGORIAS, WHATSAPP, PRECIO_DESDE, pesos, aplicarCambios } from "./productos.js";
+import { CONFIG, pesos, unirCatalogo, unirConfig } from "./productos.js";
 import { firebaseConfig, SDK } from "./firebase-config.js";
+import { ponerFoto, conectarFotos } from "./fotos.js";
 
 const $ = (s) => document.querySelector(s);
 const el = (tag, props = {}, ...hijos) => {
@@ -7,21 +8,57 @@ const el = (tag, props = {}, ...hijos) => {
   n.append(...hijos.filter(Boolean));
   return n;
 };
-const wa = (texto) => `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(texto)}`;
+const foto = (ref, props) => {
+  const img = el("img", props);
+  ponerFoto(img, ref);
+  return img;
+};
 
-let productos = PRODUCTOS;
+// Lo último que se leyó de Firestore, para no mostrar datos viejos mientras carga.
+let guardado = {};
+try { guardado = JSON.parse(localStorage.getItem("catalogo")) || {}; } catch {}
+let config = unirConfig(guardado.config);
+let productos = unirCatalogo(new Map(guardado.productos));
 let filtro = "todas";
 let carrito = [];
 try { carrito = JSON.parse(localStorage.getItem("pedido")) || []; } catch {}
 const guardar = () => { try { localStorage.setItem("pedido", JSON.stringify(carrito)); } catch {} };
 
+const wa = (texto) => `https://wa.me/${config.whatsapp.replace(/\D/g, "")}?text=${encodeURIComponent(texto)}`;
+// null: no se muestra precio.
+const precioDe = (p) => (!config.mostrarPrecios || p.sinPrecio ? null : p.precio || config.precioDesde);
+
+function pintarSitio() {
+  document.querySelectorAll("[data-t]").forEach((n) => {
+    n.textContent = config[n.dataset.t];
+    n.hidden = !config[n.dataset.t];
+  });
+  const raiz = document.documentElement.style;
+  raiz.setProperty("--fucsia", config.colorPrincipal);
+  raiz.setProperty("--vino", config.colorOscuro);
+  raiz.setProperty("--crema", config.colorFondo);
+  $('meta[name="theme-color"]').content = config.colorOscuro;
+  document.title = `${config.marca} · ${config.submarca}`;
+  $("#inicio").hidden = !config.mostrarPortada;
+  $("#banner").hidden = !config.mostrarBanner;
+  ponerFoto($("#banner img"), config.banner);
+  $("#precio-gigante").hidden = !config.mostrarPrecios || !config.precioDesde;
+  $("#precio-desde").textContent = config.precioDesde ? pesos(config.precioDesde) : "";
+  $("#beneficios").hidden = !config.mostrarBeneficios;
+  $("#beneficios").replaceChildren(...config.beneficios.map((b) => el("li", {}, el("b", { textContent: b.titulo || "" }), b.texto || "")));
+  const numero = config.whatsapp.replace(/\D/g, "").replace(/^57(?=\d{10}$)/, "");
+  $("#telefono").textContent = `Pedidos por WhatsApp: ${numero.replace(/^(\d{3})(\d{3})(\d{2})(\d{2})$/, "$1 $2 $3 $4")}`;
+  $("#wa-portada").href = wa(config.mensajeWa);
+}
+
 function pagina(p, i) {
-  const galeria = el("div", { className: "galeria" }, ...p.imagenes.map((src, n) => {
-    const b = el("button", { type: "button" }, el("img", { src, alt: `${p.nombre}, foto ${n + 1}`, loading: "lazy", width: 900, height: 1200 }));
-    b.dataset.zoom = src;
+  const refs = p.imagenes.length ? p.imagenes : [""];
+  const galeria = el("div", { className: "galeria" }, ...refs.map((ref, n) => {
+    const b = el("button", { type: "button" }, foto(ref, { alt: `${p.nombre}, foto ${n + 1}`, loading: "lazy", width: 900, height: 1200 }));
+    b.dataset.zoom = "";
     return b;
   }));
-  const puntos = el("div", { className: "puntos" }, ...p.imagenes.map((_, n) => el("i", { className: n ? "" : "on" })));
+  const puntos = el("div", { className: "puntos" }, ...refs.map((_, n) => el("i", { className: n ? "" : "on" })));
   galeria.addEventListener("scroll", () => {
     const n = Math.round(galeria.scrollLeft / galeria.clientWidth);
     [...puntos.children].forEach((d, k) => d.classList.toggle("on", k === n));
@@ -46,10 +83,11 @@ function pagina(p, i) {
     guardar(); pintarPedido(); avisar(`${p.nombre} agregada`);
   };
 
+  const precio = precioDe(p);
   return el("article", { className: "hoja" + (p.disponible ? "" : " agotado") },
     el("div", { className: "foto" }, galeria,
-      el("span", { className: "codigo", textContent: "Cód. " + p.codigo }),
-      el("div", { className: "estrella" }, el("small", { textContent: p.precio ? "Solo" : "Desde" }), el("b", { textContent: pesos(p.precio || PRECIO_DESDE) })),
+      p.codigo ? el("span", { className: "codigo", textContent: "Cód. " + p.codigo }) : null,
+      precio ? el("div", { className: "estrella" }, el("small", { textContent: p.precio ? "Solo" : "Desde" }), el("b", { textContent: pesos(precio) })) : null,
       p.imagenes.length > 1 ? puntos : null),
     el("div", { className: "info" },
       el("h3", { textContent: p.nombre }),
@@ -64,7 +102,9 @@ function pintarCatalogo() {
 }
 
 function pintarFiltros() {
-  $("#filtros").replaceChildren(...Object.entries(CATEGORIAS).map(([id, nombre]) => {
+  const opciones = [{ id: "todas", nombre: "Todas" }, ...config.categorias];
+  if (!opciones.some((c) => c.id === filtro)) filtro = "todas";
+  $("#filtros").replaceChildren(...opciones.map(({ id, nombre }) => {
     const b = el("button", { type: "button", textContent: nombre, ariaPressed: String(id === filtro) });
     b.onclick = () => {
       filtro = id; pintarFiltros(); pintarCatalogo();
@@ -80,8 +120,11 @@ const lineasValidas = () => carrito
   .filter((l) => l.p);
 
 function totalTexto(lineas) {
-  const suma = lineas.reduce((s, l) => s + (l.p.precio || PRECIO_DESDE) * l.cantidad, 0);
-  return lineas.some((l) => !l.p.precio) ? `Total estimado desde ${pesos(suma)}` : `Total ${pesos(suma)}`;
+  const conPrecio = lineas.filter((l) => precioDe(l.p));
+  if (!conPrecio.length) return "Precio por confirmar";
+  const suma = conPrecio.reduce((s, l) => s + precioDe(l.p) * l.cantidad, 0);
+  const base = conPrecio.some((l) => !l.p.precio) ? `Total estimado desde ${pesos(suma)}` : `Total ${pesos(suma)}`;
+  return conPrecio.length < lineas.length ? `${base} (más productos con precio por confirmar)` : base;
 }
 
 function cambiar(id, talla, d) {
@@ -93,20 +136,20 @@ function cambiar(id, talla, d) {
 
 function pintarPedido() {
   const lineas = lineasValidas();
-  $("#contador").textContent = lineas.reduce((s, l) => s + l.cantidad, 0);
+  const cantidad = lineas.reduce((s, l) => s + l.cantidad, 0);
+  $("#contador").textContent = cantidad;
   $("#lineas").replaceChildren(...(lineas.length ? lineas.map((l) => {
     const menos = el("button", { type: "button", textContent: "−", ariaLabel: "Quitar una" });
     const mas = el("button", { type: "button", textContent: "+", ariaLabel: "Agregar una" });
     menos.onclick = () => cambiar(l.id, l.talla, -1);
     mas.onclick = () => cambiar(l.id, l.talla, 1);
     return el("li", {},
-      el("img", { src: l.p.imagenes[0], alt: "" }),
+      foto(l.p.imagenes[0], { alt: "" }),
       el("div", {}, el("b", { textContent: l.p.nombre }), el("small", { textContent: `${l.p.codigo} · Talla ${l.talla || "por confirmar"}` })),
       el("div", { className: "cantidad" }, menos, el("span", { textContent: l.cantidad }), mas));
   }) : [el("li", { className: "vacio", textContent: "Aún no has agregado pijamas." })]));
   $("#total").textContent = lineas.length ? totalTexto(lineas) : "";
   $("#enviar").disabled = !lineas.length;
-  const cantidad = $("#contador").textContent;
   $("#ver-pedido").hidden = !lineas.length;
   $("#ver-pedido").textContent = `Ver mi pedido (${cantidad})`;
   document.body.classList.toggle("con-pedido", lineas.length > 0);
@@ -134,30 +177,36 @@ function avisar(texto) {
 }
 
 document.addEventListener("click", (e) => {
-  const zoom = e.target.closest("[data-zoom]");
-  if (zoom) {
-    $("#visor-img").src = zoom.dataset.zoom;
-    $("#visor-img").alt = zoom.querySelector("img").alt;
+  const img = e.target.closest("[data-zoom]")?.querySelector("img");
+  if (img?.getAttribute("src")) {
+    $("#visor-img").src = img.src;
+    $("#visor-img").alt = img.alt;
     $("#visor").showModal();
   }
   if (e.target.closest("[data-cerrar]") || e.target.matches("dialog")) e.target.closest("dialog").close();
 });
 $("#abrir-pedido").onclick = $("#ver-pedido").onclick = () => $("#pedido").showModal();
-$("#wa-portada").href = wa("Hola, vi el catálogo de pijamas y quiero más información.");
 
-pintarFiltros(); pintarCatalogo(); pintarPedido();
+const pintarTodo = () => { pintarSitio(); pintarFiltros(); pintarCatalogo(); pintarPedido(); };
+pintarTodo();
 
-// Aplica precios y disponibilidad desde Firestore; si falla, queda el catálogo base.
+// Aplica lo editado en el panel; si falla, queda lo último conocido.
 try {
-  const [{ initializeApp }, { getFirestore, collection, getDocs }] = await Promise.all([
+  const [{ initializeApp }, F] = await Promise.all([
     import(`${SDK}/firebase-app.js`), import(`${SDK}/firebase-firestore-lite.js`)
   ]);
-  const snap = await getDocs(collection(getFirestore(initializeApp(firebaseConfig)), "productos"));
-  if (!snap.empty) {
-    const cambios = new Map(snap.docs.map((d) => [d.id, d.data()]));
-    productos = PRODUCTOS.map((p) => aplicarCambios(p, cambios.get(p.id)));
-    pintarCatalogo(); pintarPedido();
-  }
+  const db = F.getFirestore(initializeApp(firebaseConfig));
+  conectarFotos(async (id) => (await F.getDoc(F.doc(db, "fotos", id))).data()?.data);
+  // Cada lectura es independiente: si una falla, la otra igual se aplica.
+  const [snap, sitio] = await Promise.allSettled([
+    F.getDocs(F.collection(db, "productos")), F.getDoc(F.doc(db, "config", "sitio"))
+  ]);
+  if (snap.status === "fulfilled") guardado.productos = snap.value.docs.map((d) => [d.id, d.data()]);
+  if (sitio.status === "fulfilled") guardado.config = sitio.value.data() || {};
+  try { localStorage.setItem("catalogo", JSON.stringify(guardado)); } catch {}
+  config = unirConfig(guardado.config);
+  productos = unirCatalogo(new Map(guardado.productos));
+  pintarTodo();
 } catch (err) {
   console.warn("Sin conexión con Firebase:", err.code || err.message);
 }

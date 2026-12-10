@@ -16,7 +16,32 @@
   <main class="admin">
     <p id="estado" role="status">Cargando…</p>
     <button class="btn" id="entrar" hidden>Entrar con Google</button>
-    <div id="lista"></div>
+    <div id="panel" hidden>
+      <nav class="pestanas">
+        <button type="button" data-tab="productos" aria-pressed="true">Productos</button>
+        <button type="button" data-tab="sitio" aria-pressed="false">Página</button>
+        <a class="chico" href="./" target="_blank" rel="noopener">Ver catálogo</a>
+      </nav>
+      <section id="tab-productos">
+        <div class="acciones-fila">
+          <button type="button" class="btn" id="nuevo">+ Nuevo producto</button>
+        </div>
+        <div class="bloque">
+          <label>Precio para todos<input type="number" id="precio-todos" min="1000" step="500" placeholder="Ej: 25000"></label>
+          <div class="acciones-fila">
+            <button type="button" class="chico" data-masivo="fijo">Poner a todos</button>
+            <button type="button" class="chico" data-masivo="desde">Volver a "Desde"</button>
+            <button type="button" class="chico peligro" data-masivo="sin">Quitar todos los precios</button>
+          </div>
+        </div>
+        <label>Buscar por nombre o código<input type="search" id="buscar"></label>
+        <div id="lista"></div>
+        <button type="button" class="chico" id="restaurar" hidden></button>
+      </section>
+      <section id="tab-sitio" hidden>
+        <form id="form-sitio"></form>
+      </section>
+    </div>
   </main>
   <script type="module" src="js/admin.js"></script>
 </body>

@@ -4,8 +4,8 @@ Catálogo web con pedido por WhatsApp y panel de administración. HTML, CSS y Ja
 
 ## Estructura
 - `public/index.html`: catálogo
-- `public/admin.html`: panel para precios, tallas y disponibilidad
-- `public/js/productos.js`: productos base y número de WhatsApp
+- `public/admin.html`: panel para productos, precios, fotos y textos de la página
+- `public/js/productos.js`: productos y textos originales (lo editado en el panel se guarda en Firestore)
 - `public/img/`: fotos
 - `firestore.rules`: lectura pública, escritura solo para administradores
 
@@ -16,6 +16,8 @@ Catálogo web con pedido por WhatsApp y panel de administración. HTML, CSS y Ja
     npm install -g firebase-tools
     firebase login
     firebase deploy
+
+`firebase deploy` publica la página y las reglas de Firestore. Las dos son necesarias para que el panel pueda guardar fotos y textos.
 
 ## Dar permiso de administrador
 1. Entra a `/admin.html` con Google. La página muestra tu UID.
