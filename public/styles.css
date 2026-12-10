@@ -82,6 +82,36 @@ input:not([type=checkbox]),textarea{display:block;width:100%;padding:10px 12px;b
 .ficha img{width:110px;height:150px;object-fit:cover;border-radius:10px}
 .ficha>div{flex:1}
 label.check{display:flex;gap:8px;align-items:center;min-height:32px}
+.barra-pedido{display:none}
+@media(max-width:600px){
+  .barra{min-height:62px}
+  .portada{gap:20px;padding:20px 16px}
+  h1{font-size:1.85rem}
+  .precio-gigante{margin:12px 0;padding:8px 20px;font-size:2.1rem}
+  .acciones .btn{flex:1}
+  .portada-img{max-width:78%}
+  .beneficios{grid-template-columns:1fr 1fr}
+  .beneficios li{padding:10px}
+  #catalogo{padding:28px 10px}
+  .filtros{position:sticky;top:62px;z-index:4;flex-wrap:nowrap;justify-content:safe center;overflow-x:auto;margin:10px -10px 14px;padding:8px 10px;background:var(--crema);scrollbar-width:none}
+  .filtros button{flex:none}
+  .paginas{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;scroll-margin-top:62px}
+  .hoja{border-radius:14px}
+  .codigo{top:7px;left:7px;font-size:.65rem;padding:2px 8px}
+  .estrella{right:6px;bottom:20px;width:auto;height:auto;display:block;padding:3px 9px;border:0;border-radius:99px;transform:none;box-shadow:0 2px 6px #0004}
+  .estrella small{margin-right:3px;font-size:.62rem}
+  .estrella b{font-size:.8rem}
+  .info{gap:8px;padding:10px 8px 12px}
+  .info h3{font-size:1rem;line-height:1.35;padding-right:0}
+  .info p{font-size:.74rem;line-height:1.4;flex:none;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .tallas{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:auto}
+  .tallas button{min-width:0;padding:0;font-size:.8rem;border-width:1.5px}
+  .hoja .btn{min-height:44px;padding:8px;font-size:.88rem}
+  .folio{display:none}
+  .barra-pedido{display:block;position:fixed;z-index:6;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));min-height:50px;border-radius:99px;background:var(--verde);color:#fff;font-weight:700;box-shadow:0 6px 18px #0005}
+  .con-pedido footer{padding-bottom:90px}
+  .con-pedido .aviso{bottom:74px}
+}
 @media(min-width:820px){.portada{grid-template-columns:1.1fr .9fr}}
 @media(max-width:480px){.ficha{flex-direction:column}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}

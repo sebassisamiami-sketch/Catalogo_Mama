@@ -37,7 +37,7 @@ function pagina(p, i) {
     return b;
   }));
 
-  const agregar = el("button", { type: "button", className: "btn", textContent: p.disponible ? "Agregar al pedido" : "Agotado", disabled: !p.disponible });
+  const agregar = el("button", { type: "button", className: "btn", textContent: p.disponible ? "Agregar" : "Agotado", disabled: !p.disponible });
   agregar.onclick = () => {
     if (p.tallas.length && !talla) return avisar("Elige una talla primero");
     const linea = carrito.find((l) => l.id === p.id && l.talla === talla);
@@ -66,7 +66,10 @@ function pintarCatalogo() {
 function pintarFiltros() {
   $("#filtros").replaceChildren(...Object.entries(CATEGORIAS).map(([id, nombre]) => {
     const b = el("button", { type: "button", textContent: nombre, ariaPressed: String(id === filtro) });
-    b.onclick = () => { filtro = id; pintarFiltros(); pintarCatalogo(); };
+    b.onclick = () => {
+      filtro = id; pintarFiltros(); pintarCatalogo();
+      if ($("#paginas").getBoundingClientRect().top < 0) $("#paginas").scrollIntoView();
+    };
     return b;
   }));
 }
@@ -103,6 +106,10 @@ function pintarPedido() {
   }) : [el("li", { className: "vacio", textContent: "Aún no has agregado pijamas." })]));
   $("#total").textContent = lineas.length ? totalTexto(lineas) : "";
   $("#enviar").disabled = !lineas.length;
+  const cantidad = $("#contador").textContent;
+  $("#ver-pedido").hidden = !lineas.length;
+  $("#ver-pedido").textContent = `Ver mi pedido (${cantidad})`;
+  document.body.classList.toggle("con-pedido", lineas.length > 0);
 }
 
 $("#form-pedido").onsubmit = (e) => {
@@ -135,7 +142,7 @@ document.addEventListener("click", (e) => {
   }
   if (e.target.closest("[data-cerrar]") || e.target.matches("dialog")) e.target.closest("dialog").close();
 });
-$("#abrir-pedido").onclick = () => $("#pedido").showModal();
+$("#abrir-pedido").onclick = $("#ver-pedido").onclick = () => $("#pedido").showModal();
 $("#wa-portada").href = wa("Hola, vi el catálogo de pijamas y quiero más información.");
 
 pintarFiltros(); pintarCatalogo(); pintarPedido();
