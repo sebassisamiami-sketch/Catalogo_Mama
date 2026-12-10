@@ -458,6 +458,9 @@ try {
 
     const bloque = (titulo, ...hijos) => el("div", { className: "bloque" }, el("h2", { textContent: titulo }), ...hijos);
     $("#form-sitio").replaceChildren(
+      bloque("WhatsApp de pedidos",
+        texto("whatsapp", "Número que recibe las compras", { type: "tel", required: true, pattern: "[0-9 +]{10,18}", placeholder: "313 275 82 71" }),
+        texto("mensajeWa", "Mensaje del botón Escríbeme", { rows: 2 })),
       bloque("Encabezado", texto("marca", "Nombre del negocio", { required: true }), texto("submarca", "Subtítulo"),
         texto("aviso", "Anuncio destacado (vacío para no mostrar)")),
       bloque("Portada", marca("mostrarPortada", "Mostrar la portada"), texto("sobre", "Texto pequeño"), texto("titulo", "Título"),
@@ -470,9 +473,7 @@ try {
       bloque("Beneficios", marca("mostrarBeneficios", "Mostrar los beneficios"),
         lista("beneficios", [["titulo", "Título"], ["texto", "Detalle"]], "+ Beneficio")),
       bloque("Catálogo", texto("tituloCatalogo", "Título"), texto("nota", "Nota")),
-      bloque("WhatsApp y pie de página",
-        texto("whatsapp", "Número con indicativo (57…)", { inputMode: "numeric", required: true, pattern: "[0-9 +]{10,18}" }),
-        texto("mensajeWa", "Mensaje del botón Escríbeme", { rows: 2 }), texto("frase", "Frase final")),
+      bloque("Pie de página", texto("frase", "Frase final")),
       bloque("Colores", color("colorPrincipal", "Botones"), color("colorOscuro", "Encabezado y títulos"), color("colorFondo", "Fondo")),
       el("div", { className: "acciones-fila" }, el("button", { className: "btn", textContent: "Guardar página" }),
         boton("Volver a los originales", async () => {
@@ -488,7 +489,8 @@ try {
       e.preventDefault();
       const nuevo = Object.fromEntries(Object.entries(leer).map(([k, f]) => [k, f()]));
       nuevo.precioDesde = nuevo.precioDesde ? Number(nuevo.precioDesde) : null;
-      nuevo.whatsapp = nuevo.whatsapp.replace(/\D/g, "");
+      // Un celular colombiano sin indicativo recibe el 57.
+      nuevo.whatsapp = nuevo.whatsapp.replace(/\D/g, "").replace(/^(3\d{9})$/, "57$1");
       nuevo.categorias = config.categorias;
       nuevo.banner = banner;
       const anterior = config.banner;
