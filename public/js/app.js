@@ -93,7 +93,7 @@ function pagina(p, i) {
   };
 
   const precio = precioDe(p);
-  return el("article", { className: "hoja" + (p.disponible ? "" : " agotado") },
+  const hoja = el("article", { className: "hoja" + (p.disponible ? "" : " agotado") },
     el("div", { className: "foto" }, galeria,
       p.codigo ? el("span", { className: "codigo", textContent: "Cód. " + p.codigo }) : null,
       precio ? el("div", { className: "estrella" }, el("small", { textContent: p.precio ? "Solo" : "Desde" }), el("b", { textContent: pesos(precio) })) : null,
@@ -105,6 +105,8 @@ function pagina(p, i) {
       el("p", { textContent: p.descripcion }),
       tallas, agregar),
     el("span", { className: "folio", textContent: String(i + 1) }));
+  hoja.dataset.id = p.id;
+  return hoja;
 }
 
 function pintarCatalogo() {
@@ -229,7 +231,34 @@ document.addEventListener("click", (e) => {
 $("#abrir-pedido").onclick = $("#ver-pedido").onclick = () => $("#pedido").showModal();
 
 const pintarTodo = () => { pintarSitio(); pintarFiltros(); pintarCatalogo(); pintarPedido(); };
+
+// Vista previa del panel: la página se muestra dentro de admin.html y refleja el borrador sin guardarlo.
+const editando = window.parent !== window && new URLSearchParams(location.search).has("editar");
+let borrador = null;
+const delCatalogo = (c) => JSON.stringify([c.mostrarPrecios, c.precioDesde, c.categorias]);
+if (editando) {
+  document.documentElement.classList.add("editando");
+  addEventListener("message", (e) => {
+    if (e.origin !== location.origin || e.data?.tipo !== "borrador") return;
+    const antes = delCatalogo(config);
+    config = borrador = unirConfig(e.data.config);
+    pintarSitio();
+    if (delCatalogo(config) !== antes) { pintarFiltros(); pintarCatalogo(); pintarPedido(); }
+  });
+  // Tocar un elemento abre su campo en el panel, en vez de ejecutar su acción.
+  const zonas = [["#banner", "banner"], ["#precio-gigante", "precioDesde"], ["#beneficios", "beneficios"], ["#telefono", "whatsapp"],
+    ["#wa-portada", "mensajeWa"], [".marca span", "submarca"], [".marca", "marca"], ["#filtros", "categorias"]];
+  addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const producto = e.target.closest(".hoja")?.dataset.id;
+    const campo = e.target.closest("[data-t]")?.dataset.t || zonas.find(([s]) => e.target.closest(s))?.[1];
+    if (producto) parent.postMessage({ tipo: "producto", id: producto }, location.origin);
+    else if (campo) parent.postMessage({ tipo: "editar", campo }, location.origin);
+  }, true);
+}
 pintarTodo();
+if (editando) parent.postMessage({ tipo: "listo" }, location.origin);
 
 // Aplica lo editado en el panel; si falla, queda lo último conocido.
 try {
@@ -245,7 +274,7 @@ try {
   if (snap.status === "fulfilled") guardado.productos = snap.value.docs.map((d) => [d.id, d.data()]);
   if (sitio.status === "fulfilled") guardado.config = sitio.value.data() || {};
   try { localStorage.setItem("catalogo", JSON.stringify(guardado)); } catch {}
-  config = unirConfig(guardado.config);
+  config = borrador || unirConfig(guardado.config);
   productos = unirCatalogo(new Map(guardado.productos));
   pintarTodo();
 } catch (err) {

@@ -317,6 +317,7 @@ try {
   async function guardarCategorias(categorias, listo) {
     if (!(await intentar($("#nota-cat"), () => F.setDoc(F.doc(db, "config", "sitio"), { categorias }, { merge: true }), listo))) return false;
     config = { ...config, categorias };
+    enviarBorrador();
     document.querySelectorAll('#lista select[name="categoria"]').forEach((s) => opcionesCategoria(s, s.value));
     return true;
   }
@@ -408,24 +409,76 @@ try {
       x.ariaPressed = String(x === b);
       $("#tab-" + x.dataset.tab).hidden = x !== b;
     });
+    const enEditor = b.dataset.tab === "sitio";
+    $(".admin").classList.toggle("ancha", enEditor);
+    if (enEditor) {
+      if (!previa.getAttribute("src")) previa.src = "./?editar";
+      ajustarVista();
+    }
   }));
+
+  // Vista previa en vivo.
+  let leerBorrador = null;
+  let equipo = innerWidth < 900 ? 390 : 1280;
+  const previa = $("#previa");
+  // Las categorías se guardan aparte (pestaña Productos), así que se toman de lo guardado.
+  const enviarBorrador = () => leerBorrador && previa.contentWindow?.postMessage(
+    { tipo: "borrador", config: { ...leerBorrador(), categorias: config.categorias } }, location.origin);
+  const cambio = () => { $("#pendiente").hidden = false; enviarBorrador(); };
+
+  function ajustarVista() {
+    const marco = $("#marco");
+    if (!marco.clientWidth) return;
+    const escala = Math.min(1, marco.clientWidth / equipo);
+    previa.style.width = equipo + "px";
+    previa.style.height = marco.clientHeight / escala + "px";
+    previa.style.transform = `scale(${escala})`;
+    previa.style.marginLeft = Math.max(0, (marco.clientWidth - equipo * escala) / 2) + "px";
+    document.querySelectorAll("[data-equipo]").forEach((b) => (b.ariaPressed = String(Number(b.dataset.equipo) === equipo)));
+  }
+  document.querySelectorAll("[data-equipo]").forEach((b) => (b.onclick = () => { equipo = Number(b.dataset.equipo); ajustarVista(); }));
+  $("#recargar").onclick = () => (previa.src = "./?editar");
+  addEventListener("resize", ajustarVista);
+
+  addEventListener("message", (e) => {
+    if (e.origin !== location.origin || e.source !== previa.contentWindow) return;
+    const { tipo, campo: k, id } = e.data || {};
+    if (tipo === "listo") return void enviarBorrador();
+    if (tipo === "producto" || k === "categorias") {
+      document.querySelector('[data-tab="productos"]').click();
+      categoriaVista = "todas";
+      $("#buscar").value = "";
+      pintarCategorias(); filtrar();
+      const nodo = [...$("#lista").children].find((n) => n.producto.id === id);
+      if (nodo) { nodo.open = true; nodo.scrollIntoView(); }
+      else $("#cats").scrollIntoView({ block: "center" });
+      return;
+    }
+    const destino = $("#form-sitio").querySelector(`[data-campo="${CSS.escape(k || "")}"]`);
+    if (!destino) return;
+    destino.scrollIntoView({ block: "center", behavior: "smooth" });
+    destino.querySelector("input:not([type=file]), textarea")?.focus({ preventScroll: true });
+    destino.classList.add("resaltado");
+    setTimeout(() => destino.classList.remove("resaltado"), 1600);
+  });
 
   function pintarSitio() {
     const leer = {};
+    const marcar = (k, nodo) => ((nodo.dataset.campo = k), nodo);
     const texto = (k, nombre, props = {}) => {
       const c = el(props.rows ? "textarea" : "input", { value: config[k] ?? "", ...props });
       leer[k] = () => c.value.trim();
-      return campo(nombre, c);
+      return marcar(k, campo(nombre, c));
     };
     const marca = (k, nombre) => {
       const c = casilla(nombre, config[k]);
       leer[k] = () => c.input.checked;
-      return c.label;
+      return marcar(k, c.label);
     };
     const color = (k, nombre) => {
       const c = el("input", { type: "color", value: config[k] });
       leer[k] = () => c.value;
-      return campo(nombre, c);
+      return marcar(k, campo(nombre, c));
     };
     // Lista editable de filas con dos o una columna.
     const lista = (k, columnas, nuevo) => {
@@ -436,25 +489,28 @@ try {
           return { prop, input, label: campo(nombre, input) };
         });
         const nodo = el("div", { className: "fila-doble" }, ...entradas.map((x) => x.label));
-        nodo.append(boton("×", () => nodo.remove(), "chico peligro"));
+        nodo.append(boton("×", () => { nodo.remove(); cambio(); }, "chico peligro"));
         nodo.valor = () => ({ ...item, ...Object.fromEntries(entradas.map((x) => [x.prop, x.input.value.trim()])) });
         return nodo;
       };
       caja.append(...config[k].map(fila));
       leer[k] = () => [...caja.children].map((n) => n.valor()).filter((x) => x[columnas[0][0]]);
-      return el("div", {}, caja, boton(nuevo, () => caja.append(fila({}))));
+      return marcar(k, el("div", {}, caja, boton(nuevo, () => caja.append(fila({})))));
     };
 
     let banner = config.banner;
     const vista = el("img", { alt: "Banner actual" });
     ponerFoto(vista, banner);
     const archivo = el("input", { type: "file", accept: "image/*" });
-    const nota = el("span", { role: "status" });
+    const nota = el("span", { role: "status" }), notaGuardar = el("span", { role: "status" });
     archivo.onchange = async () => {
       if (!archivo.files[0]) return;
       await intentar(nota, async () => { banner = await subirFoto(archivo.files[0]); ponerFoto(vista, banner); },
         "Imagen cargada. Toca Guardar para publicarla.");
+      archivo.value = "";
+      cambio();
     };
+    const original = boton("Usar el volante original", () => { banner = CONFIG.banner; ponerFoto(vista, banner); cambio(); });
 
     const bloque = (titulo, ...hijos) => el("div", { className: "bloque" }, el("h2", { textContent: titulo }), ...hijos);
     $("#form-sitio").replaceChildren(
@@ -465,7 +521,8 @@ try {
         texto("aviso", "Anuncio destacado (vacío para no mostrar)")),
       bloque("Portada", marca("mostrarPortada", "Mostrar la portada"), texto("sobre", "Texto pequeño"), texto("titulo", "Título"),
         texto("texto", "Descripción", { rows: 3 }), marca("mostrarBanner", "Mostrar la imagen"),
-        el("div", { className: "miniaturas" }, el("figure", {}, vista)), campo("Cambiar imagen", archivo)),
+        el("div", { className: "miniaturas" }, el("figure", {}, vista)),
+        marcar("banner", campo("Cambiar imagen (elige una de tu galería)", archivo)), original, nota),
       bloque("Precios", marca("mostrarPrecios", "Mostrar precios en las prendas"),
         marca("mostrarPrecioPortada", "Mostrar el precio de la portada"),
         texto("precioDesde", "Precio general (vacío para quitarlo)", { type: "number", min: 1000, step: 500 }),
@@ -483,19 +540,30 @@ try {
           config = unirConfig(); pintarSitio(); pintarLista();
           await limpiarFoto(anterior);
         }, "chico peligro")),
-      nota);
+      notaGuardar);
 
-    $("#form-sitio").onsubmit = async (e) => {
-      e.preventDefault();
+    const borrador = () => {
       const nuevo = Object.fromEntries(Object.entries(leer).map(([k, f]) => [k, f()]));
       nuevo.precioDesde = nuevo.precioDesde ? Number(nuevo.precioDesde) : null;
       // Un celular colombiano sin indicativo recibe el 57.
       nuevo.whatsapp = nuevo.whatsapp.replace(/\D/g, "").replace(/^(3\d{9})$/, "57$1");
       nuevo.categorias = config.categorias;
       nuevo.banner = banner;
+      return nuevo;
+    };
+    leerBorrador = borrador;
+    $("#form-sitio").oninput = $("#form-sitio").onchange = (e) => { if (e.target.type !== "file") cambio(); };
+    $("#pendiente").hidden = true;
+    enviarBorrador();
+
+    $("#form-sitio").onsubmit = async (e) => {
+      e.preventDefault();
+      const nuevo = borrador();
       const anterior = config.banner;
-      if (!(await intentar(nota, () => F.setDoc(F.doc(db, "config", "sitio"), nuevo)))) return;
+      if (!(await intentar(notaGuardar, () => F.setDoc(F.doc(db, "config", "sitio"), nuevo)))) return;
       config = unirConfig(nuevo);
+      $("#pendiente").hidden = true;
+      enviarBorrador();
       pintarLista();
       if (anterior !== banner) await limpiarFoto(anterior);
     };

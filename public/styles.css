@@ -144,3 +144,21 @@ details.ficha[open] summary{margin-bottom:14px}
 .peligro{border-color:#a3121f!important;color:#a3121f!important}
 .pestanas{flex-wrap:wrap}.pestanas>*{white-space:nowrap}.pestanas a{display:inline-flex;align-items:center;text-decoration:none}
 .fila-admin{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.admin.ancha{max-width:1280px}
+.editor{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.vista{position:sticky;top:62px;z-index:3;background:var(--crema)}
+.vista .acciones-fila{margin:6px 0}
+.marco{height:38vh;overflow:hidden;border:2px solid #d99ab3;border-radius:14px;background:#fff}
+.marco iframe{display:block;border:0;transform-origin:0 0}
+.pista{font-size:.75rem;padding:4px 0}
+.pista b{color:#a3121f}
+[data-campo]{scroll-margin-top:calc(38vh + 160px)}
+.resaltado{outline:3px solid var(--fucsia);outline-offset:3px;border-radius:8px}
+.editando [data-t],.editando #banner,.editando #precio-gigante,.editando #beneficios,.editando #telefono,.editando .marca,.editando .hoja,.editando #filtros{cursor:pointer}
+.editando [data-t]:hover,.editando #banner:hover,.editando #precio-gigante:hover,.editando .hoja:hover{outline:3px dashed var(--fucsia);outline-offset:2px}
+@media(min-width:900px){
+  .editor{grid-template-columns:400px minmax(0,1fr);align-items:start}
+  .vista{order:2;top:74px}
+  .marco{height:calc(100vh - 220px)}
+  [data-campo]{scroll-margin-top:90px}
+}

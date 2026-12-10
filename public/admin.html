@@ -55,7 +55,18 @@
         <button type="button" class="chico" id="restaurar" hidden></button>
       </section>
       <section id="tab-sitio" hidden>
-        <form id="form-sitio"></form>
+        <div class="editor">
+          <div class="vista">
+            <div class="acciones-fila">
+              <button type="button" class="chico" data-equipo="390">Celular</button>
+              <button type="button" class="chico" data-equipo="1280">Computador</button>
+              <button type="button" class="chico" id="recargar">Recargar</button>
+            </div>
+            <div class="marco" id="marco"><iframe id="previa" title="Vista previa de la página"></iframe></div>
+            <p class="pista">Toca algo en la vista para editarlo. Nada se publica hasta guardar. <b id="pendiente" hidden>Hay cambios sin guardar.</b></p>
+          </div>
+          <form id="form-sitio"></form>
+        </div>
       </section>
       <section id="tab-admins" hidden>
         <form class="bloque" id="form-admin">
