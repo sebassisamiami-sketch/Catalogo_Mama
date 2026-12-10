@@ -177,3 +177,5 @@ details.ficha[open] summary{margin-bottom:14px}
 .legal ul{padding-left:20px}
 .legal a{color:var(--vino)}
 .legal select{display:block;width:100%;padding:10px 12px;border:1px solid #d99ab3;border-radius:10px;background:#fff}
+#registro{list-style:none;font-size:.8rem;overflow-wrap:anywhere}
+#registro li{padding:4px 0}

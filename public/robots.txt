@@ -1,0 +1,4 @@
+User-agent: *
+Disallow: /admin.html
+
+Sitemap: https://catalogo-mama-3a79d.web.app/sitemap.xml

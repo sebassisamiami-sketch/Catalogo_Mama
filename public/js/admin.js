@@ -17,8 +17,17 @@ const casilla = (texto, checked) => {
 };
 const slug = (t) => t.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "categoria";
 
+// Comprueba el contenido real del archivo (primeros bytes), no su nombre ni el tipo que declara.
+async function esImagen(archivo) {
+  const b = new Uint8Array(await archivo.slice(0, 12).arrayBuffer());
+  const hex = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+  return /^(ffd8ff|89504e470d0a1a0a|47494638|52494646.{8}57454250)/.test(hex);
+}
+
 // Reduce la foto en el teléfono antes de subirla.
 async function comprimir(archivo) {
+  if (archivo.size > 15 * 1024 * 1024) throw new Error("La foto pesa más de 15 MB");
+  if (!(await esImagen(archivo))) throw new Error("Solo se aceptan fotos JPG, PNG, WebP o GIF");
   const url = URL.createObjectURL(archivo);
   try {
     const img = new Image();
@@ -47,6 +56,38 @@ try {
   const app = initializeApp(firebaseConfig);
   const auth = A.getAuth(app);
   const db = F.getFirestore(app);
+  // La sesión se cierra al cerrar la pestaña y tras 30 minutos sin actividad.
+  await A.setPersistence(auth, A.browserSessionPersistence);
+  let inactividad;
+  const actividad = () => {
+    clearTimeout(inactividad);
+    inactividad = setTimeout(() => auth.currentUser && A.signOut(auth), 30 * 60 * 1000);
+  };
+  for (const tipo of ["pointerdown", "keydown", "input", "message"]) addEventListener(tipo, actividad, true);
+  actividad();
+  // Registro de actividad. Si falla, no interrumpe lo que se estaba haciendo.
+  const anotar = async (accion) => {
+    try {
+      await F.setDoc(F.doc(F.collection(db, "registro")), {
+        quien: auth.currentUser.email, accion: accion.slice(0, 200), cuando: F.serverTimestamp()
+      });
+    } catch (e) {
+      console.warn("No se registró la actividad:", e.code || e.message);
+    }
+  };
+  async function pintarRegistro() {
+    const caja = $("#registro");
+    try {
+      const snap = await F.getDocs(F.query(F.collection(db, "registro"), F.orderBy("cuando", "desc"), F.limit(30)));
+      caja.replaceChildren(...snap.docs.map((d) => {
+        const { quien, accion, cuando } = d.data();
+        return el("li", { textContent: `${cuando?.toDate().toLocaleString("es-CO") ?? ""} · ${quien} · ${accion}` });
+      }));
+    } catch (e) {
+      caja.replaceChildren(el("li", { textContent: "No se pudo leer la actividad: " + (e.code || e.message) }));
+    }
+  }
+  $("#pestana-admins").addEventListener("click", pintarRegistro);
   conectarFotos(async (id) => (await F.getDoc(F.doc(db, "fotos", id))).data()?.data);
 
   let productos = [];
@@ -64,6 +105,7 @@ try {
     $("#salir").hidden = !user;
     $("#panel").hidden = true;
     $("#lista-admins").replaceChildren();
+    $("#registro").replaceChildren();
     $("#pestana-admins").hidden = true;
     document.querySelector('[data-tab="productos"]').click();
     if (!user) return estado("Inicia sesión para editar la página.");
@@ -91,7 +133,7 @@ try {
     const filas = correos.sort().map((correo) => {
       const quitar = boton("Quitar", async () => {
         if (!confirm(`¿Quitar el acceso a ${correo}?`)) return;
-        if (await intentar($("#nota-admin"), () => F.deleteDoc(F.doc(db, "admins", correo)), `Se quitó a ${correo} ✓`))
+        if (await intentar($("#nota-admin"), () => F.deleteDoc(F.doc(db, "admins", correo)), `Se quitó a ${correo} ✓`) && (await anotar(`Quitó al administrador ${correo}`), true))
           pintarAdmins(correos.filter((c) => c !== correo));
       }, "chico peligro");
       return el("div", { className: "bloque fila-admin" }, el("span", { textContent: correo }), quitar);
@@ -102,6 +144,7 @@ try {
       const correo = $("#correo-admin").value.trim().toLowerCase();
       if (!/^[^\s/@]+@[^\s/@]+\.[a-z]{2,}$/.test(correo)) return void ($("#nota-admin").textContent = " Escribe un correo válido.");
       if (!(await intentar($("#nota-admin"), () => F.setDoc(F.doc(db, "admins", correo), { agregado: Date.now() }), `Se agregó a ${correo} ✓`))) return;
+      await anotar(`Agregó al administrador ${correo}`);
       $("#correo-admin").value = "";
       pintarAdmins([...new Set([...correos, correo])]);
     };
@@ -195,6 +238,7 @@ try {
       const antes = p.imagenes;
       p.imagenes = lista;
       const ok = await intentar(nota, () => escribir(p));
+      if (ok) anotar(`Cambió las fotos de "${p.nombre}"`);
       if (!ok) p.imagenes = antes;
       else if (quitada) await limpiarFoto(quitada);
       pintarFotos(); resumen();
@@ -256,6 +300,7 @@ try {
         else { await F.deleteDoc(F.doc(db, "productos", p.id)); cambios.delete(p.id); }
       });
       if (!ok) return;
+      anotar(`Eliminó el producto "${p.nombre}"`);
       productos.splice(productos.indexOf(p), 1);
       nodo.remove();
       pintarCategorias(); verEliminados();
@@ -281,7 +326,7 @@ try {
         tallas: tallas.value.split(",").map((t) => t.trim().toUpperCase()).filter(Boolean),
         descripcion: descripcion.value.trim(), disponible: disponible.input.checked, visible: visible.input.checked
       });
-      await intentar(nota, () => escribir(p));
+      if (await intentar(nota, () => escribir(p))) anotar(`Guardó el producto "${p.nombre}"`);
       resumen(); pintarCategorias();
     };
     resumen(); pintarFotos();
@@ -316,6 +361,7 @@ try {
   // Solo se escribe la lista de categorías; el resto de la configuración no se toca.
   async function guardarCategorias(categorias, listo) {
     if (!(await intentar($("#nota-cat"), () => F.setDoc(F.doc(db, "config", "sitio"), { categorias }, { merge: true }), listo))) return false;
+    anotar("Cambió las categorías");
     config = { ...config, categorias };
     enviarBorrador();
     document.querySelectorAll('#lista select[name="categoria"]').forEach((s) => opcionesCategoria(s, s.value));
@@ -397,9 +443,10 @@ try {
     const valor = Number($("#precio-todos").value);
     if (modo === "fijo" && !(valor >= 1000)) return estado("Escribe primero un precio de al menos $1.000.");
     if (!confirm(`${b.textContent}: se cambiará el precio de ${productos.length} productos. ¿Continuar?`)) return;
-    await intentar($("#estado"), async () => {
+    const hecho = await intentar($("#estado"), async () => {
       for (const p of productos) await escribir({ ...p, sinPrecio: modo === "sin", precio: modo === "fijo" ? valor : null });
     }, "Precios actualizados ✓");
+    if (hecho) anotar(`Cambió el precio de todos (${b.textContent})`);
     productos = unirCatalogo(cambios);
     pintarLista();
   }));
@@ -466,7 +513,7 @@ try {
     const leer = {};
     const marcar = (k, nodo) => ((nodo.dataset.campo = k), nodo);
     const texto = (k, nombre, props = {}) => {
-      const c = el(props.rows ? "textarea" : "input", { value: config[k] ?? "", ...props });
+      const c = el(props.rows ? "textarea" : "input", { maxLength: 600, value: config[k] ?? "", ...props });
       leer[k] = () => c.value.trim();
       return marcar(k, campo(nombre, c));
     };
@@ -567,6 +614,7 @@ try {
       const nuevo = borrador();
       const anterior = config.banner;
       if (!(await intentar(notaGuardar, () => F.setDoc(F.doc(db, "config", "sitio"), nuevo)))) return;
+      anotar("Guardó los cambios de la página");
       config = unirConfig(nuevo);
       $("#pendiente").hidden = true;
       enviarBorrador();

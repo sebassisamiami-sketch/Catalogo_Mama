@@ -12,28 +12,79 @@ service cloud.firestore {
       return esDueno()
         || (conCorreo() && exists(/databases/$(database)/documents/admins/$(request.auth.token.email)));
     }
+    // Validadores: un campo puede faltar, pero si viene debe tener el tipo y tamaño correctos.
+    function texto(d, k, max) {
+      return !(k in d) || (d[k] is string && d[k].size() <= max);
+    }
+    function logico(d, k) {
+      return !(k in d) || d[k] is bool;
+    }
+    function lista(d, k, max) {
+      return !(k in d) || (d[k] is list && d[k].size() <= max);
+    }
+    function precio(d, k) {
+      return !(k in d) || d[k] == null || (d[k] is number && d[k] > 0 && d[k] < 100000000);
+    }
+    function patron(d, k, re) {
+      return !(k in d) || (d[k] is string && d[k].matches(re));
+    }
+    function productoValido(d) {
+      return d.keys().hasOnly(['codigo', 'categoria', 'nombre', 'descripcion', 'imagenes', 'precio',
+          'sinPrecio', 'disponible', 'visible', 'tallas', 'orden', 'eliminado'])
+        && texto(d, 'codigo', 20) && texto(d, 'categoria', 80) && texto(d, 'nombre', 80)
+        && texto(d, 'descripcion', 400) && lista(d, 'imagenes', 12) && lista(d, 'tallas', 12)
+        && precio(d, 'precio') && logico(d, 'sinPrecio') && logico(d, 'disponible')
+        && logico(d, 'visible') && logico(d, 'eliminado')
+        && (!('orden' in d) || d.orden is number);
+    }
+    function sitioValido(d) {
+      return d.keys().hasOnly(['marca', 'submarca', 'aviso', 'sobre', 'titulo', 'texto', 'textoPrecio', 'precioDesde', 'mostrarPrecios', 'mostrarPrecioPortada', 'mostrarPortada', 'mostrarBanner', 'banner', 'mostrarBeneficios', 'beneficios', 'tituloCatalogo', 'nota', 'categorias', 'frase', 'whatsapp', 'mensajeWa', 'legalNombre', 'legalDocumento', 'legalDireccion', 'legalCiudad', 'legalCorreo', 'textoCambios', 'colorPrincipal', 'colorOscuro', 'colorFondo'])
+        && texto(d, 'marca', 1000) && texto(d, 'submarca', 1000) && texto(d, 'aviso', 1000) && texto(d, 'sobre', 1000) && texto(d, 'titulo', 1000) && texto(d, 'texto', 1000) && texto(d, 'textoPrecio', 1000) && texto(d, 'tituloCatalogo', 1000) && texto(d, 'nota', 1000) && texto(d, 'frase', 1000) && texto(d, 'mensajeWa', 1000) && texto(d, 'legalNombre', 1000) && texto(d, 'legalDocumento', 1000) && texto(d, 'legalDireccion', 1000) && texto(d, 'legalCiudad', 1000) && texto(d, 'legalCorreo', 1000) && texto(d, 'textoCambios', 1000)
+        && logico(d, 'mostrarPrecios') && logico(d, 'mostrarPrecioPortada') && logico(d, 'mostrarPortada') && logico(d, 'mostrarBanner') && logico(d, 'mostrarBeneficios')
+        && lista(d, 'beneficios', 12) && lista(d, 'categorias', 30) && precio(d, 'precioDesde')
+        && patron(d, 'colorPrincipal', '#[0-9a-fA-F]{6}') && patron(d, 'colorOscuro', '#[0-9a-fA-F]{6}') && patron(d, 'colorFondo', '#[0-9a-fA-F]{6}')
+        && patron(d, 'banner', '(img/[A-Za-z0-9_.-]+|foto:[A-Za-z0-9_-]+)')
+        && patron(d, 'whatsapp', '[0-9]{10,15}');
+    }
     // El catálogo es público; solo un administrador puede editarlo.
     match /productos/{id} {
       allow read: if true;
-      allow write: if esAdmin();
+      allow create, update: if esAdmin() && productoValido(request.resource.data);
+      allow delete: if esAdmin();
     }
     // Textos y datos de la página.
-    match /config/{id} {
+    match /config/sitio {
       allow read: if true;
-      allow write: if esAdmin();
+      allow create, update: if esAdmin() && sitioValido(request.resource.data);
+      allow delete: if esAdmin();
     }
-    // Fotos subidas desde el panel (imágenes comprimidas).
+    // Fotos subidas desde el panel: solo imágenes WebP o JPEG comprimidas.
     match /fotos/{id} {
       allow get: if true;
       allow create, update: if esAdmin()
+        && request.resource.data.keys().hasOnly(['data'])
         && request.resource.data.data is string
-        && request.resource.data.data.size() < 400000;
+        && request.resource.data.data.size() < 400000
+        && request.resource.data.data.matches('data:image/(webp|jpeg);base64,.*');
       allow delete: if esAdmin();
     }
     // Un documento por correo autorizado. Solo el dueño puede ver la lista y cambiarla.
     match /admins/{correo} {
       allow get: if esDueno() || (conCorreo() && request.auth.token.email == correo);
-      allow list, create, update, delete: if esDueno();
+      allow list, delete: if esDueno();
+      allow create, update: if esDueno()
+        && request.resource.data.keys().hasOnly(['agregado'])
+        && request.resource.data.agregado is number;
+    }
+    // Registro de actividad: se firma con la cuenta y la hora del servidor; no se puede editar ni borrar.
+    match /registro/{id} {
+      allow read: if esDueno();
+      allow create: if esAdmin()
+        && request.resource.data.keys().hasOnly(['quien', 'accion', 'cuando'])
+        && request.resource.data.quien == request.auth.token.email
+        && request.resource.data.accion is string
+        && request.resource.data.accion.size() <= 200
+        && request.resource.data.cuando == request.time;
     }
   }
 }
