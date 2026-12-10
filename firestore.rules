@@ -1,9 +1,16 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // El dueño es la única cuenta fija; él agrega a los demás desde el panel.
+    function conCorreo() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function esDueno() {
+      return conCorreo() && request.auth.token.email == 'sebastian.sisatravel@gmail.com';
+    }
     function esAdmin() {
-      return request.auth != null
-        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+      return esDueno()
+        || (conCorreo() && exists(/databases/$(database)/documents/admins/$(request.auth.token.email)));
     }
     // El catálogo es público; solo un administrador puede editarlo.
     match /productos/{id} {
@@ -23,10 +30,10 @@ service cloud.firestore {
         && request.resource.data.data.size() < 400000;
       allow delete: if esAdmin();
     }
-    // Los administradores se agregan a mano desde la consola de Firebase.
-    match /admins/{uid} {
-      allow get: if request.auth != null && request.auth.uid == uid;
-      allow write: if false;
+    // Un documento por correo autorizado. Solo el dueño puede ver la lista y cambiarla.
+    match /admins/{correo} {
+      allow get: if esDueno() || (conCorreo() && request.auth.token.email == correo);
+      allow list, create, update, delete: if esDueno();
     }
   }
 }

@@ -20,6 +20,7 @@
       <nav class="pestanas">
         <button type="button" data-tab="productos" aria-pressed="true">Productos</button>
         <button type="button" data-tab="sitio" aria-pressed="false">Página</button>
+        <button type="button" data-tab="admins" aria-pressed="false" id="pestana-admins" hidden>Administradores</button>
         <a class="chico" href="./" target="_blank" rel="noopener">Ver catálogo</a>
       </nav>
       <section id="tab-productos">
@@ -40,6 +41,15 @@
       </section>
       <section id="tab-sitio" hidden>
         <form id="form-sitio"></form>
+      </section>
+      <section id="tab-admins" hidden>
+        <form class="bloque" id="form-admin">
+          <label>Correo de Google de la persona<input type="email" id="correo-admin" required maxlength="100" autocomplete="off"></label>
+          <button class="btn">Agregar administrador</button>
+          <span role="status" id="nota-admin"></span>
+        </form>
+        <p>Podrán editar productos, precios, fotos y textos. Solo tú puedes agregar o quitar administradores.</p>
+        <div id="lista-admins"></div>
       </section>
     </div>
   </main>

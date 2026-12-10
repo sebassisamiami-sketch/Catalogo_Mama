@@ -138,3 +138,4 @@ details.ficha[open] summary{margin-bottom:14px}
 .fila-doble label{flex:1;margin:0}
 .peligro{border-color:#a3121f!important;color:#a3121f!important}
 .pestanas{flex-wrap:wrap}.pestanas>*{white-space:nowrap}.pestanas a{display:inline-flex;align-items:center;text-decoration:none}
+.fila-admin{display:flex;gap:10px;align-items:center;justify-content:space-between}

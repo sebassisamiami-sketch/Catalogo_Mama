@@ -53,7 +53,9 @@ try {
   let config = CONFIG;
   let cambios = new Map();
 
-  $("#entrar").onclick = () => A.signInWithPopup(auth, new A.GoogleAuthProvider())
+  const google = new A.GoogleAuthProvider();
+  google.setCustomParameters({ prompt: "select_account" });
+  $("#entrar").onclick = () => A.signInWithPopup(auth, google)
     .catch((e) => estado("No se pudo iniciar sesión: " + e.code));
   $("#salir").onclick = () => A.signOut(auth);
 
@@ -61,10 +63,22 @@ try {
     $("#entrar").hidden = !!user;
     $("#salir").hidden = !user;
     $("#panel").hidden = true;
+    $("#lista-admins").replaceChildren();
+    $("#pestana-admins").hidden = true;
+    document.querySelector('[data-tab="productos"]').click();
     if (!user) return estado("Inicia sesión para editar la página.");
     try {
-      const permiso = await F.getDoc(F.doc(db, "admins", user.uid));
-      if (!permiso.exists()) return estado(`Tu cuenta aún no tiene permiso. En Firestore crea el documento admins/${user.uid}`);
+      // Las reglas solo dejan ver la lista de administradores al dueño.
+      const admins = await F.getDocs(F.collection(db, "admins")).catch((e) => {
+        if (e.code !== "permission-denied") throw e;
+        return null;
+      });
+      if (!admins && !(await F.getDoc(F.doc(db, "admins", user.email.toLowerCase()))).exists())
+        return estado(`La cuenta ${user.email} no tiene permiso para entrar. Toca Salir para usar otra.`);
+      if (admins) {
+        $("#pestana-admins").hidden = false;
+        pintarAdmins(admins.docs.map((d) => d.id));
+      }
       await cargar();
       $("#panel").hidden = false;
       estado("Los cambios se ven en el catálogo al guardar.");
@@ -72,6 +86,26 @@ try {
       estado("Error al leer Firestore: " + (e.code || e.message));
     }
   });
+
+  function pintarAdmins(correos) {
+    const filas = correos.sort().map((correo) => {
+      const quitar = boton("Quitar", async () => {
+        if (!confirm(`¿Quitar el acceso a ${correo}?`)) return;
+        if (await intentar($("#nota-admin"), () => F.deleteDoc(F.doc(db, "admins", correo)), `Se quitó a ${correo} ✓`))
+          pintarAdmins(correos.filter((c) => c !== correo));
+      }, "chico peligro");
+      return el("div", { className: "bloque fila-admin" }, el("span", { textContent: correo }), quitar);
+    });
+    $("#lista-admins").replaceChildren(...(filas.length ? filas : [el("p", { textContent: "Todavía no hay otros administradores." })]));
+    $("#form-admin").onsubmit = async (e) => {
+      e.preventDefault();
+      const correo = $("#correo-admin").value.trim().toLowerCase();
+      if (!/^[^\s/@]+@[^\s/@]+\.[a-z]{2,}$/.test(correo)) return void ($("#nota-admin").textContent = " Escribe un correo válido.");
+      if (!(await intentar($("#nota-admin"), () => F.setDoc(F.doc(db, "admins", correo), { agregado: Date.now() }), `Se agregó a ${correo} ✓`))) return;
+      $("#correo-admin").value = "";
+      pintarAdmins([...new Set([...correos, correo])]);
+    };
+  }
 
   async function cargar() {
     const [snap, sitio] = await Promise.all([

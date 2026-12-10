@@ -19,6 +19,7 @@ Catálogo web con pedido por WhatsApp y panel de administración. HTML, CSS y Ja
 
 `firebase deploy` publica la página y las reglas de Firestore. Las dos son necesarias para que el panel pueda guardar fotos y textos.
 
-## Dar permiso de administrador
-1. Entra a `/admin.html` con Google. La página muestra tu UID.
-2. En la consola de Firebase, Firestore, crea el documento `admins/{tu UID}` (con cualquier campo).
+## Administradores
+- El dueño está fijado por correo en `firestore.rules` (función `esDueno`).
+- El dueño agrega o quita administradores en `/admin.html`, pestaña "Administradores".
+- Las reglas deben estar publicadas: `firebase deploy`.
