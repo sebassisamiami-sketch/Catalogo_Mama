@@ -168,7 +168,7 @@ try {
     const titulo = el("span");
     const resumen = () => {
       ponerFoto(mini, p.imagenes[0]);
-      titulo.textContent = `${p.nombre} · ${p.codigo} · ${resumenPrecio(p)}${p.visible ? "" : " · oculto"}${p.disponible ? "" : " · agotado"}`;
+      titulo.textContent = [p.nombre, p.codigo, resumenPrecio(p), !p.visible && "oculto", !p.disponible && "agotado"].filter(Boolean).join(" · ");
     };
 
     const nombre = el("input", { value: p.nombre, maxLength: 60, required: true });
