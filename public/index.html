@@ -55,6 +55,13 @@
   <footer>
     <p class="frase" data-t="frase">Porque las mejores historias también se viven en pijama</p>
     <p id="telefono">Pedidos por WhatsApp: 313 275 82 71</p>
+    <nav class="legales" aria-label="Información legal">
+      <a href="politicas.html#terminos">Términos y condiciones</a>
+      <a href="politicas.html#datos">Política de datos</a>
+      <a href="politicas.html#cambios">Cambios, garantía y retracto</a>
+      <a href="politicas.html#pqr">Peticiones y reclamos</a>
+      <a href="https://www.sic.gov.co" target="_blank" rel="noopener">Superintendencia de Industria y Comercio</a>
+    </nav>
     <a href="admin.html">Administrar</a>
   </footer>
 
@@ -64,6 +71,7 @@
     <form id="form-pedido">
       <label>Tu nombre<input id="nombre-cliente" autocomplete="name" required maxlength="60"></label>
       <label>Barrio o ciudad<input id="barrio" maxlength="60"></label>
+      <label class="check acepto"><input type="checkbox" id="acepto" required><span>Soy mayor de edad, acepto los <a href="politicas.html#terminos" target="_blank" rel="noopener">términos y condiciones</a> y autorizo el tratamiento de mis datos según la <a href="politicas.html#datos" target="_blank" rel="noopener">política de datos</a>.</span></label>
       <p class="total" id="total"></p>
       <button class="btn wa" id="enviar">Enviar pedido por WhatsApp</button>
     </form>
@@ -78,6 +86,10 @@
   </dialog>
 
   <button type="button" class="barra-pedido" id="ver-pedido" hidden></button>
+  <div class="consentimiento" id="consentimiento" role="region" aria-label="Aviso de privacidad" hidden>
+    <p>Guardamos tu pedido en este dispositivo y no usamos rastreadores publicitarios. Al pedir, tratamos tus datos según nuestra <a href="politicas.html#datos">política de datos</a> y nuestros <a href="politicas.html#terminos">términos</a>.</p>
+    <button type="button" class="btn" id="aceptar-aviso">Aceptar</button>
+  </div>
   <div class="aviso" id="aviso" role="status"></div>
   <script type="module" src="js/app.js"></script>
 </body>

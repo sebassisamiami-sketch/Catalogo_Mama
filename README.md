@@ -23,3 +23,10 @@ Catálogo web con pedido por WhatsApp y panel de administración. HTML, CSS y Ja
 - El dueño está fijado por correo en `firestore.rules` (función `esDueno`).
 - El dueño agrega o quita administradores en `/admin.html`, pestaña "Administradores".
 - Las reglas deben estar publicadas: `firebase deploy`.
+
+## Políticas y datos legales
+
+- `politicas.html` reúne términos, tratamiento de datos, cambios, garantía, retracto y PQR.
+- Completa tus datos en el panel: Página → Datos legales. Los campos vacíos no se muestran.
+- Si cambias el contenido de las políticas, actualiza `VERSION_POLITICAS` en `public/js/productos.js` y la fecha en `politicas.html`.
+- El texto es una base y conviene que lo revise un abogado.

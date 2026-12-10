@@ -162,3 +162,18 @@ details.ficha[open] summary{margin-bottom:14px}
   .marco{height:calc(100vh - 220px)}
   [data-campo]{scroll-margin-top:90px}
 }
+.acepto{align-items:flex-start;font-weight:400!important}
+.acepto input{width:22px;height:22px;flex:none}
+.legales{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 16px;margin:12px 0}
+.legales a{display:inline-block;padding:8px 0}
+.consentimiento{position:fixed;z-index:8;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));max-width:640px;margin:auto;display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:16px;background:#fff;box-shadow:0 8px 30px #0005;font-size:.8rem}
+.consentimiento a{color:var(--vino)}
+.con-aviso .barra-pedido{display:none}
+.con-aviso footer{padding-bottom:140px}
+.legal{max-width:760px;margin:auto;padding:24px 16px 60px;overflow-wrap:anywhere}
+.legal h1{font-size:2rem}
+.legal h2{text-align:left;font-size:1.35rem;margin:30px 0 8px}
+.legal p,.legal ul{margin:8px 0}
+.legal ul{padding-left:20px}
+.legal a{color:var(--vino)}
+.legal select{display:block;width:100%;padding:10px 12px;border:1px solid #d99ab3;border-radius:10px;background:#fff}

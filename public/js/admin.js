@@ -531,6 +531,12 @@ try {
         lista("beneficios", [["titulo", "Título"], ["texto", "Detalle"]], "+ Beneficio")),
       bloque("Catálogo", texto("tituloCatalogo", "Título"), texto("nota", "Nota")),
       bloque("Pie de página", texto("frase", "Frase final")),
+      bloque("Datos legales (salen en las políticas)",
+        el("p", { textContent: "La ley pide identificar a quien vende. Completa estos datos antes de publicar." }),
+        texto("legalNombre", "Nombre completo o razón social"), texto("legalDocumento", "NIT o cédula"),
+        texto("legalDireccion", "Dirección para notificaciones"), texto("legalCiudad", "Ciudad"),
+        texto("legalCorreo", "Correo de contacto", { type: "email" }), texto("textoCambios", "Tu política de cambios", { rows: 4 }),
+        el("a", { href: "politicas.html", target: "_blank", rel: "noopener", textContent: "Ver las políticas" })),
       bloque("Colores", color("colorPrincipal", "Botones"), color("colorOscuro", "Encabezado y títulos"), color("colorFondo", "Fondo")),
       el("div", { className: "acciones-fila" }, el("button", { className: "btn", textContent: "Guardar página" }),
         boton("Volver a los originales", async () => {

@@ -61,10 +61,18 @@ export const CONFIG = {
   frase: "Porque las mejores historias también se viven en pijama",
   whatsapp: "573132758271",
   mensajeWa: "Hola, vi el catálogo de pijamas y quiero más información.",
+  legalNombre: "",
+  legalDocumento: "",
+  legalDireccion: "",
+  legalCiudad: "",
+  legalCorreo: "",
+  textoCambios: "Para cambios por talla o inconformidad, escríbenos por WhatsApp. Las condiciones del cambio se informan antes de la compra.",
   colorPrincipal: "#c4125f",
   colorOscuro: "#7d0a3a",
   colorFondo: "#fff8f6"
 };
+
+export const VERSION_POLITICAS = "2026-12-10";
 
 export const pesos = (v) => "$" + Number(v).toLocaleString("es-CO");
 

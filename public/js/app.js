@@ -1,4 +1,4 @@
-import { CONFIG, pesos, unirCatalogo, unirConfig } from "./productos.js";
+import { pesos, unirCatalogo, unirConfig, VERSION_POLITICAS } from "./productos.js";
 import { firebaseConfig, SDK } from "./firebase-config.js";
 import { ponerFoto, conectarFotos } from "./fotos.js";
 
@@ -171,12 +171,13 @@ function pintarPedido() {
 $("#form-pedido").onsubmit = (e) => {
   e.preventDefault();
   const lineas = lineasValidas();
-  if (!lineas.length) return;
+  if (!lineas.length || !$("#acepto").checked) return;
   const barrio = $("#barrio").value.trim();
   const texto = [
     `Hola, soy ${$("#nombre-cliente").value.trim()}${barrio ? ` (${barrio})` : ""}. Quiero pedir:`,
     ...lineas.map((l) => `• ${l.cantidad} x ${l.p.nombre} (${l.p.codigo}), talla ${l.talla || "por confirmar"}`),
-    totalTexto(lineas)
+    totalTexto(lineas),
+    `Soy mayor de edad y acepté los términos y la política de datos (versión ${VERSION_POLITICAS}).`
   ].join("\n");
   window.open(wa(texto), "_blank", "noopener");
 };
@@ -259,6 +260,19 @@ if (editando) {
 }
 pintarTodo();
 if (editando) parent.postMessage({ tipo: "listo" }, location.origin);
+
+// Aviso de privacidad de la primera visita (se repite si cambia la versión de las políticas).
+let aceptada = "";
+try { aceptada = localStorage.getItem("politicas") || ""; } catch {}
+const verAviso = (ver) => {
+  $("#consentimiento").hidden = !ver;
+  document.body.classList.toggle("con-aviso", ver);
+};
+verAviso(!editando && aceptada !== VERSION_POLITICAS);
+$("#aceptar-aviso").onclick = () => {
+  try { localStorage.setItem("politicas", VERSION_POLITICAS); } catch {}
+  verAviso(false);
+};
 
 // Aplica lo editado en el panel; si falla, queda lo último conocido.
 try {
