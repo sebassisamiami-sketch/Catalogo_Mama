@@ -24,6 +24,21 @@
         <a class="chico" href="./" target="_blank" rel="noopener">Ver catálogo</a>
       </nav>
       <section id="tab-productos">
+        <div class="bloque">
+          <b>Categorías</b>
+          <div class="acciones-fila" id="cats"></div>
+          <div class="acciones-fila">
+            <button type="button" class="chico" id="cat-nueva">+ Nueva categoría</button>
+            <button type="button" class="chico" id="cat-renombrar" hidden>Cambiar nombre</button>
+            <button type="button" class="chico peligro" id="cat-eliminar" hidden>Eliminar categoría</button>
+          </div>
+          <form id="form-cat" hidden>
+            <label>Nombre de la categoría<input id="cat-nombre" required maxlength="30"></label>
+            <button class="btn">Guardar categoría</button>
+            <button type="button" class="chico" id="cat-cancelar">Cancelar</button>
+          </form>
+          <span role="status" id="nota-cat"></span>
+        </div>
         <div class="acciones-fila">
           <button type="button" class="btn" id="nuevo">+ Nuevo producto</button>
         </div>

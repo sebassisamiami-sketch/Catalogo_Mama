@@ -31,7 +31,7 @@ h1{font:clamp(2.1rem,6vw,3.6rem)/1.35 Pacifico,cursive;color:var(--vino);margin:
 h2{font:2rem Pacifico,cursive;color:var(--vino);text-align:center}
 .nota{text-align:center;font-size:.85rem}
 .filtros{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:20px 0 28px}
-.filtros button,.tallas button{min-width:44px;min-height:44px;padding:6px 16px;border:2px solid var(--fucsia);border-radius:99px;font-weight:600;color:var(--vino)}
+.filtros button,.tallas button,#cats button{min-width:44px;min-height:44px;padding:6px 16px;border:2px solid var(--fucsia);border-radius:99px;font-weight:600;color:var(--vino)}
 [aria-pressed=true]{background:var(--fucsia)!important;color:#fff!important}
 .paginas{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:26px}
 .hoja{position:relative;display:flex;flex-direction:column;background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 8px 26px #7d0a3a1f}

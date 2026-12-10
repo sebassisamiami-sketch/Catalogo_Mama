@@ -108,7 +108,7 @@ function pagina(p, i) {
 }
 
 function pintarCatalogo() {
-  const lista = productos.filter((p) => p.visible && (filtro === "todas" || p.categoria === filtro));
+  const lista = productos.filter((p) => p.visible && (filtro === "todas" || p.categoria === filtro || p.categoria === "*"));
   $("#paginas").replaceChildren(...lista.map(pagina));
 }
 

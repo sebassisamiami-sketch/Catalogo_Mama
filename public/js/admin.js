@@ -151,6 +151,15 @@ try {
     await F.deleteDoc(F.doc(db, "fotos", ref.slice(5))).catch(() => {});
   }
 
+  let categoriaVista = "todas";
+  function opcionesCategoria(select, valor) {
+    select.replaceChildren(
+      el("option", { value: "", textContent: "General (solo en Todas)" }),
+      ...config.categorias.map((c) => el("option", { value: c.id, textContent: c.nombre })),
+      el("option", { value: "*", textContent: "En todas las categorías" }));
+    select.value = valor === "*" || config.categorias.some((c) => c.id === valor) ? valor : "";
+  }
+
   const resumenPrecio = (p) => p.sinPrecio ? "sin precio" : p.precio ? pesos(p.precio) : "precio general";
 
   function ficha(p) {
@@ -164,9 +173,8 @@ try {
 
     const nombre = el("input", { value: p.nombre, maxLength: 60, required: true });
     const codigo = el("input", { value: p.codigo, maxLength: 12 });
-    const categoria = el("select", {}, el("option", { value: "", textContent: "Sin categoría" }),
-      ...config.categorias.map((c) => el("option", { value: c.id, textContent: c.nombre })));
-    categoria.value = config.categorias.some((c) => c.id === p.categoria) ? p.categoria : "";
+    const categoria = el("select", { name: "categoria" });
+    opcionesCategoria(categoria, p.categoria);
     const modo = el("select", {},
       el("option", { value: "desde", textContent: "Precio general (Desde…)" }),
       el("option", { value: "fijo", textContent: "Precio propio" }),
@@ -220,13 +228,17 @@ try {
 
     const nodo = el("details", { className: "ficha" });
     async function subir(d) {
-      const i = productos.indexOf(p), otro = productos[i + d];
-      if (!otro) return;
+      // Salta los productos ocultos por el filtro actual.
+      let vecino = nodo;
+      do vecino = d < 0 ? vecino.previousElementSibling : vecino.nextElementSibling;
+      while (vecino?.hidden);
+      if (!vecino) return;
+      const otro = vecino.producto, i = productos.indexOf(p), k = productos.indexOf(otro);
       [p.orden, otro.orden] = [otro.orden, p.orden === otro.orden ? otro.orden + d : p.orden];
       if (!(await intentar(nota, async () => { await escribir(p); await escribir(otro); }))) return;
-      [productos[i], productos[i + d]] = [otro, p];
-      const vecino = d < 0 ? nodo.previousElementSibling : nodo.nextElementSibling;
-      if (vecino) vecino[d < 0 ? "before" : "after"](nodo);
+      [productos[i], productos[k]] = [otro, p];
+      const marca = document.createComment("");
+      nodo.replaceWith(marca); vecino.replaceWith(nodo); marca.replaceWith(vecino);
     }
     async function duplicar() {
       const id = F.doc(F.collection(db, "productos")).id;
@@ -234,6 +246,7 @@ try {
       if (!(await intentar(nota, () => escribir(copia), "Copia creada (oculta) ✓"))) return;
       productos.splice(productos.indexOf(p) + 1, 0, copia);
       nodo.after(ficha(copia));
+      pintarCategorias(); filtrar();
     }
     async function eliminar() {
       if (!confirm(`¿Eliminar "${p.nombre}" del catálogo?`)) return;
@@ -245,7 +258,7 @@ try {
       if (!ok) return;
       productos.splice(productos.indexOf(p), 1);
       nodo.remove();
-      verEliminados();
+      pintarCategorias(); verEliminados();
       if (!esBase) for (const ref of p.imagenes) await limpiarFoto(ref);
     }
 
@@ -269,20 +282,84 @@ try {
         descripcion: descripcion.value.trim(), disponible: disponible.input.checked, visible: visible.input.checked
       });
       await intentar(nota, () => escribir(p));
-      resumen();
+      resumen(); pintarCategorias();
     };
     resumen(); pintarFotos();
     nodo.append(el("summary", {}, mini, titulo), form);
-    nodo.dataset.buscar = `${p.nombre} ${p.codigo}`.toLowerCase();
+    nodo.producto = p;
     return nodo;
   }
 
+  const enVista = (p) => categoriaVista === "todas" || p.categoria === categoriaVista || p.categoria === "*";
   function filtrar() {
     const q = $("#buscar").value.trim().toLowerCase();
-    [...$("#lista").children].forEach((n) => (n.hidden = !n.dataset.buscar.includes(q)));
+    [...$("#lista").children].forEach((n) => {
+      const p = n.producto;
+      n.hidden = !enVista(p) || !`${p.nombre} ${p.codigo}`.toLowerCase().includes(q);
+    });
   }
+
+  const categoriaActual = () => config.categorias.find((c) => c.id === categoriaVista);
+  function pintarCategorias() {
+    if (!categoriaActual()) categoriaVista = "todas";
+    $("#cats").replaceChildren(...[{ id: "todas", nombre: "Todas" }, ...config.categorias].map((c) => {
+      const total = c.id === "todas" ? productos.length : productos.filter((p) => p.categoria === c.id || p.categoria === "*").length;
+      const b = boton(`${c.nombre} (${total})`, () => { categoriaVista = c.id; $("#form-cat").hidden = true; pintarCategorias(); filtrar(); });
+      b.ariaPressed = String(c.id === categoriaVista);
+      return b;
+    }));
+    const actual = categoriaActual();
+    $("#cat-renombrar").hidden = $("#cat-eliminar").hidden = !actual;
+    $("#nuevo").textContent = actual ? `+ Nuevo producto en ${actual.nombre}` : "+ Nuevo producto";
+  }
+
+  // Solo se escribe la lista de categorías; el resto de la configuración no se toca.
+  async function guardarCategorias(categorias, listo) {
+    if (!(await intentar($("#nota-cat"), () => F.setDoc(F.doc(db, "config", "sitio"), { categorias }, { merge: true }), listo))) return false;
+    config = { ...config, categorias };
+    document.querySelectorAll('#lista select[name="categoria"]').forEach((s) => opcionesCategoria(s, s.value));
+    return true;
+  }
+
+  let renombrando = "";
+  function abrirFormCategoria(actual) {
+    renombrando = actual?.id || "";
+    $("#cat-nombre").value = actual?.nombre || "";
+    $("#form-cat").hidden = false;
+    $("#cat-nombre").focus();
+  }
+  $("#cat-nueva").onclick = () => abrirFormCategoria();
+  $("#cat-renombrar").onclick = () => abrirFormCategoria(categoriaActual());
+  $("#cat-cancelar").onclick = () => ($("#form-cat").hidden = true);
+  $("#form-cat").onsubmit = async (e) => {
+    e.preventDefault();
+    const nombre = $("#cat-nombre").value.trim();
+    if (!nombre) return;
+    if (config.categorias.some((c) => c.id !== renombrando && c.nombre.toLowerCase() === nombre.toLowerCase()))
+      return void ($("#nota-cat").textContent = " Ya existe una categoría con ese nombre.");
+    const id = renombrando || `${slug(nombre)}-${Date.now().toString(36)}`;
+    const categorias = renombrando
+      ? config.categorias.map((c) => (c.id === id ? { id, nombre } : c))
+      : [...config.categorias, { id, nombre }];
+    if (!(await guardarCategorias(categorias, "Categoría guardada ✓"))) return;
+    categoriaVista = id;
+    $("#form-cat").hidden = true;
+    pintarCategorias(); filtrar();
+  };
+  $("#cat-eliminar").onclick = async () => {
+    const actual = categoriaActual();
+    if (!confirm(`¿Eliminar la categoría "${actual.nombre}"? Sus productos no se borran: pasan a General.`)) return;
+    const afectados = productos.filter((p) => p.categoria === actual.id);
+    const ok = await intentar($("#nota-cat"), async () => {
+      for (const p of afectados) { await escribir({ ...p, categoria: "" }); p.categoria = ""; }
+    });
+    if (!ok || !(await guardarCategorias(config.categorias.filter((c) => c.id !== actual.id), "Categoría eliminada ✓"))) return;
+    pintarCategorias(); filtrar();
+  };
+
   function pintarLista() {
     $("#lista").replaceChildren(...productos.map(ficha));
+    pintarCategorias();
     filtrar();
     verEliminados();
   }
@@ -301,7 +378,7 @@ try {
   $("#buscar").oninput = filtrar;
   $("#nuevo").onclick = async () => {
     const p = {
-      id: F.doc(F.collection(db, "productos")).id, codigo: "", categoria: "", nombre: "Producto nuevo",
+      id: F.doc(F.collection(db, "productos")).id, codigo: "", categoria: categoriaActual()?.id || "", nombre: "Producto nuevo",
       descripcion: "", imagenes: [], precio: null, sinPrecio: false, tallas: [...TALLAS], disponible: true,
       visible: false, orden: Math.min(0, ...productos.map((x) => x.orden)) - 10
     };
@@ -309,8 +386,8 @@ try {
     productos.unshift(p);
     const nodo = ficha(p);
     nodo.open = true;
-    $("#buscar").value = ""; filtrar();
     $("#lista").prepend(nodo);
+    $("#buscar").value = ""; pintarCategorias(); filtrar();
     nodo.scrollIntoView();
   };
 
@@ -391,15 +468,14 @@ try {
         texto("textoPrecio", "Texto sobre el precio de la portada")),
       bloque("Beneficios", marca("mostrarBeneficios", "Mostrar los beneficios"),
         lista("beneficios", [["titulo", "Título"], ["texto", "Detalle"]], "+ Beneficio")),
-      bloque("Catálogo", texto("tituloCatalogo", "Título"), texto("nota", "Nota"),
-        el("b", { textContent: "Categorías" }), lista("categorias", [["nombre", "Nombre"]], "+ Categoría")),
+      bloque("Catálogo", texto("tituloCatalogo", "Título"), texto("nota", "Nota")),
       bloque("WhatsApp y pie de página",
         texto("whatsapp", "Número con indicativo (57…)", { inputMode: "numeric", required: true, pattern: "[0-9 +]{10,18}" }),
         texto("mensajeWa", "Mensaje del botón Escríbeme", { rows: 2 }), texto("frase", "Frase final")),
       bloque("Colores", color("colorPrincipal", "Botones"), color("colorOscuro", "Encabezado y títulos"), color("colorFondo", "Fondo")),
       el("div", { className: "acciones-fila" }, el("button", { className: "btn", textContent: "Guardar página" }),
         boton("Volver a los originales", async () => {
-          if (!confirm("¿Restaurar todos los textos y colores originales?")) return;
+          if (!confirm("¿Restaurar los textos, colores y categorías originales?")) return;
           const anterior = config.banner;
           if (!(await intentar($("#estado"), () => F.deleteDoc(F.doc(db, "config", "sitio")), "Valores originales restaurados ✓"))) return;
           config = unirConfig(); pintarSitio(); pintarLista();
@@ -412,7 +488,7 @@ try {
       const nuevo = Object.fromEntries(Object.entries(leer).map(([k, f]) => [k, f()]));
       nuevo.precioDesde = nuevo.precioDesde ? Number(nuevo.precioDesde) : null;
       nuevo.whatsapp = nuevo.whatsapp.replace(/\D/g, "");
-      nuevo.categorias = nuevo.categorias.map((c) => ({ id: c.id || `${slug(c.nombre)}-${Date.now().toString(36)}`, nombre: c.nombre }));
+      nuevo.categorias = config.categorias;
       nuevo.banner = banner;
       const anterior = config.banner;
       if (!(await intentar(nota, () => F.setDoc(F.doc(db, "config", "sitio"), nuevo)))) return;
