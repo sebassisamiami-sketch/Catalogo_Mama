@@ -39,7 +39,7 @@ export const CONFIG = {
   texto: "Pijamas suaves y frescas, el detalle perfecto para esa persona especial.",
   textoPrecio: "Precios desde",
   precioDesde: 20000,
-  mostrarPrecios: true,
+  mostrarPrecios: false,
   mostrarPortada: true,
   mostrarBanner: true,
   banner: "img/banner-1.webp",
