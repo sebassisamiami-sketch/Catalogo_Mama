@@ -55,7 +55,7 @@ function pagina(p, i) {
   const refs = p.imagenes.length ? p.imagenes : [""];
   const galeria = el("div", { className: "galeria" }, ...refs.map((ref, n) => {
     const b = el("button", { type: "button" }, foto(ref, { alt: `${p.nombre}, foto ${n + 1}`, loading: "lazy", width: 900, height: 1200 }));
-    b.dataset.zoom = "";
+    b.onclick = () => abrirVisor(p.imagenes, n, p.nombre);
     return b;
   }));
   const puntos = el("div", { className: "puntos" }, ...refs.map((_, n) => el("i", { className: n ? "" : "on" })));
@@ -63,6 +63,15 @@ function pagina(p, i) {
     const n = Math.round(galeria.scrollLeft / galeria.clientWidth);
     [...puntos.children].forEach((d, k) => d.classList.toggle("on", k === n));
   }, { passive: true });
+
+  const flecha = (d) => el("button", {
+    type: "button", className: "flecha " + (d < 0 ? "izq" : "der"), textContent: d < 0 ? "‹" : "›",
+    ariaLabel: d < 0 ? "Foto anterior" : "Foto siguiente",
+    onclick: () => {
+      const n = (Math.round(galeria.scrollLeft / galeria.clientWidth) + d + refs.length) % refs.length;
+      galeria.scrollTo({ left: n * galeria.clientWidth, behavior: "smooth" });
+    }
+  });
 
   let talla = "";
   const tallas = el("div", { className: "tallas", role: "group", ariaLabel: "Talla" }, ...p.tallas.map((t) => {
@@ -88,7 +97,9 @@ function pagina(p, i) {
     el("div", { className: "foto" }, galeria,
       p.codigo ? el("span", { className: "codigo", textContent: "Cód. " + p.codigo }) : null,
       precio ? el("div", { className: "estrella" }, el("small", { textContent: p.precio ? "Solo" : "Desde" }), el("b", { textContent: pesos(precio) })) : null,
-      p.imagenes.length > 1 ? puntos : null),
+      p.imagenes.length > 1 ? puntos : null,
+      p.imagenes.length > 1 ? flecha(-1) : null,
+      p.imagenes.length > 1 ? flecha(1) : null),
     el("div", { className: "info" },
       el("h3", { textContent: p.nombre }),
       el("p", { textContent: p.descripcion }),
@@ -176,13 +187,43 @@ function avisar(texto) {
   reloj = setTimeout(() => a.classList.remove("ver"), 2200);
 }
 
+// Visor de fotos a pantalla completa, con flechas, teclado y deslizamiento.
+let visor = { refs: [], n: 0, nombre: "" };
+function verFoto(n) {
+  const total = visor.refs.length;
+  visor.n = (n + total) % total;
+  const img = $("#visor-img");
+  img.removeAttribute("src");
+  img.alt = `${visor.nombre}, foto ${visor.n + 1}`;
+  ponerFoto(img, visor.refs[visor.n]);
+  $("#visor-cuenta").textContent = total > 1 ? `${visor.n + 1} de ${total}` : "";
+  document.querySelectorAll("#visor .flecha").forEach((f) => (f.hidden = total < 2));
+}
+function abrirVisor(refs, n, nombre) {
+  if (!refs.length) return;
+  visor = { refs, n, nombre };
+  verFoto(n);
+  $("#visor").showModal();
+}
+$("#banner").onclick = () => abrirVisor([config.banner], 0, "Volante de la campaña");
+$("#visor .izq").onclick = () => verFoto(visor.n - 1);
+$("#visor .der").onclick = () => verFoto(visor.n + 1);
+$("#visor").addEventListener("keydown", (e) => {
+  if (e.key === "ArrowLeft") verFoto(visor.n - 1);
+  if (e.key === "ArrowRight") verFoto(visor.n + 1);
+});
+let toque = null;
+$("#visor").addEventListener("touchstart", (e) => {
+  toque = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+}, { passive: true });
+$("#visor").addEventListener("touchend", (e) => {
+  if (!toque) return;
+  const dx = e.changedTouches[0].clientX - toque.x, dy = e.changedTouches[0].clientY - toque.y;
+  if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) verFoto(visor.n + (dx < 0 ? 1 : -1));
+  toque = null;
+}, { passive: true });
+
 document.addEventListener("click", (e) => {
-  const img = e.target.closest("[data-zoom]")?.querySelector("img");
-  if (img?.getAttribute("src")) {
-    $("#visor-img").src = img.src;
-    $("#visor-img").alt = img.alt;
-    $("#visor").showModal();
-  }
   if (e.target.closest("[data-cerrar]") || e.target.matches("dialog")) e.target.closest("dialog").close();
 });
 $("#abrir-pedido").onclick = $("#ver-pedido").onclick = () => $("#pedido").showModal();

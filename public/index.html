@@ -32,7 +32,7 @@
           <a class="btn wa" id="wa-portada" target="_blank" rel="noopener">Escríbeme</a>
         </div>
       </div>
-      <button class="portada-img" id="banner" data-zoom>
+      <button class="portada-img" id="banner">
         <img src="img/banner-1.webp" width="900" height="1350" alt="Volante de la campaña de pijamas">
       </button>
     </section>
@@ -72,6 +72,9 @@
   <dialog id="visor" aria-label="Foto ampliada">
     <button class="cerrar" data-cerrar aria-label="Cerrar">×</button>
     <img id="visor-img" alt="">
+    <button type="button" class="flecha izq" aria-label="Foto anterior">‹</button>
+    <button type="button" class="flecha der" aria-label="Foto siguiente">›</button>
+    <p id="visor-cuenta" aria-live="polite"></p>
   </dialog>
 
   <button type="button" class="barra-pedido" id="ver-pedido" hidden></button>
