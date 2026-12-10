@@ -42,7 +42,7 @@ function pintarSitio() {
   $("#inicio").hidden = !config.mostrarPortada;
   $("#banner").hidden = !config.mostrarBanner;
   ponerFoto($("#banner img"), config.banner);
-  $("#precio-gigante").hidden = !config.mostrarPrecios || !config.precioDesde;
+  $("#precio-gigante").hidden = !config.mostrarPrecioPortada || !config.precioDesde;
   $("#precio-desde").textContent = config.precioDesde ? pesos(config.precioDesde) : "";
   $("#beneficios").hidden = !config.mostrarBeneficios;
   $("#beneficios").replaceChildren(...config.beneficios.map((b) => el("li", {}, el("b", { textContent: b.titulo || "" }), b.texto || "")));

@@ -40,6 +40,7 @@ export const CONFIG = {
   textoPrecio: "Precios desde",
   precioDesde: 20000,
   mostrarPrecios: false,
+  mostrarPrecioPortada: true,
   mostrarPortada: true,
   mostrarBanner: true,
   banner: "img/banner-1.webp",
