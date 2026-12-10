@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Administrar catálogo</title>
+  <link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="barra">
+    <a href="./" class="marca">Pijamas<span>Administrar</span></a>
+    <button class="btn-pedido" id="salir" hidden>Salir</button>
+  </header>
+  <main class="admin">
+    <p id="estado" role="status">Cargando…</p>
+    <button class="btn" id="entrar" hidden>Entrar con Google</button>
+    <div id="lista"></div>
+  </main>
+  <script type="module" src="js/admin.js"></script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function esAdmin() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+    // El catálogo es público; solo un administrador puede editarlo.
+    match /productos/{id} {
+      allow read: if true;
+      allow write: if esAdmin();
+    }
+    // Los administradores se agregan a mano desde la consola de Firebase.
+    match /admins/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+  }
+}

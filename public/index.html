@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pijamas · Catálogo Navidad</title>
+  <meta name="description" content="Catálogo de pijamas de temporada navideña. Pide por WhatsApp. Entrega inmediata.">
+  <meta property="og:title" content="Pijamas · Temporada Navidad">
+  <meta property="og:image" content="img/banner-1.webp">
+  <meta name="theme-color" content="#a80f4f">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="barra">
+    <a href="#inicio" class="marca">Pijamas<span>Temporada Navidad</span></a>
+    <button class="btn-pedido" id="abrir-pedido">Mi pedido <b id="contador">0</b></button>
+  </header>
+
+  <main>
+    <section class="portada" id="inicio">
+      <div class="portada-texto">
+        <p class="sobre">Campaña de Navidad</p>
+        <h1>Regala comodidad, estilo y mucho amor</h1>
+        <p>Pijamas suaves y frescas, el detalle perfecto para esa persona especial.</p>
+        <div class="precio-gigante"><small>Precios desde</small>$20.000</div>
+        <div class="acciones">
+          <a class="btn" href="#catalogo">Ver catálogo</a>
+          <a class="btn wa" id="wa-portada" target="_blank" rel="noopener">Escríbeme</a>
+        </div>
+      </div>
+      <button class="portada-img" data-zoom="img/banner-1.webp">
+        <img src="img/banner-1.webp" width="900" height="1350" alt="Volante de pijamas de Navidad: azul noche, rosa malva, roja satinada y Santa Claus. Tallas S a XL, desde $20.000.">
+      </button>
+    </section>
+
+    <ul class="beneficios">
+      <li><b>Entrega inmediata</b>Pide hoy</li>
+      <li><b>Tallas S a XL</b>Te asesoramos</li>
+      <li><b>Telas suaves</b>Cómodas y ligeras</li>
+      <li><b>Para regalar</b>Ideal en pareja</li>
+    </ul>
+
+    <section id="catalogo">
+      <h2>Nuestro catálogo</h2>
+      <p class="nota">Toca una foto para verla grande. Desliza para ver más ángulos.</p>
+      <nav class="filtros" id="filtros" aria-label="Categorías"></nav>
+      <div class="paginas" id="paginas"></div>
+    </section>
+  </main>
+
+  <footer>
+    <p class="frase">Porque las mejores historias también se viven en pijama</p>
+    <p>Pedidos por WhatsApp: 313 275 82 71</p>
+    <a href="admin.html">Administrar</a>
+  </footer>
+
+  <dialog id="pedido" class="cajon" aria-labelledby="t-pedido">
+    <div class="cajon-cab"><h2 id="t-pedido">Mi pedido</h2><button class="cerrar" data-cerrar aria-label="Cerrar">×</button></div>
+    <ul id="lineas"></ul>
+    <form id="form-pedido">
+      <label>Tu nombre<input id="nombre-cliente" autocomplete="name" required maxlength="60"></label>
+      <label>Barrio o ciudad<input id="barrio" maxlength="60"></label>
+      <p class="total" id="total"></p>
+      <button class="btn wa" id="enviar">Enviar pedido por WhatsApp</button>
+    </form>
+  </dialog>
+
+  <dialog id="visor" aria-label="Foto ampliada">
+    <button class="cerrar" data-cerrar aria-label="Cerrar">×</button>
+    <img id="visor-img" alt="">
+  </dialog>
+
+  <div class="aviso" id="aviso" role="status"></div>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

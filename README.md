@@ -1,0 +1,22 @@
+# Catálogo de pijamas · Temporada Navidad
+
+Catálogo web con pedido por WhatsApp y panel de administración. HTML, CSS y JavaScript sin compilación, con Firebase (proyecto `catalogo-mama-3a79d`).
+
+## Estructura
+- `public/index.html`: catálogo
+- `public/admin.html`: panel para precios, tallas y disponibilidad
+- `public/js/productos.js`: productos base y número de WhatsApp
+- `public/img/`: fotos
+- `firestore.rules`: lectura pública, escritura solo para administradores
+
+## Ver en local
+    python -m http.server 8000 --directory public
+
+## Publicar
+    npm install -g firebase-tools
+    firebase login
+    firebase deploy
+
+## Dar permiso de administrador
+1. Entra a `/admin.html` con Google. La página muestra tu UID.
+2. En la consola de Firebase, Firestore, crea el documento `admins/{tu UID}` (con cualquier campo).
